@@ -16,28 +16,37 @@ export const useStoreData = create((set, get) => ({
       return;
     }
 
-    try {
-      set({ loading: state.products.length === 0, error: null });
-      const [prodRes, catRes, vendRes] = await Promise.all([
-        api.get('/general/products'),
-        api.get('/general/categories'),
-        api.get('/general/vendors')
-      ]);
+    const maxAttempts = 3;
+    set({ loading: state.products.length === 0, error: null });
 
-      set({
-        products: prodRes.data?.products || [],
-        categories: catRes.data?.categories || [],
-        vendors: vendRes.data?.vendors || [],
-        loading: false,
-        lastFetchedAt: Date.now(),
-        error: null
-      });
-    } catch (err) {
-      console.error("Failed to load store data from API:", err);
-      set({
-        loading: false,
-        error: err.response?.data?.error || err.message || "Failed to load catalogue"
-      });
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const [prodRes, catRes, vendRes] = await Promise.all([
+          api.get('/general/products'),
+          api.get('/general/categories'),
+          api.get('/general/vendors')
+        ]);
+
+        set({
+          products: prodRes.data?.products || [],
+          categories: catRes.data?.categories || [],
+          vendors: vendRes.data?.vendors || [],
+          loading: false,
+          lastFetchedAt: Date.now(),
+          error: null
+        });
+        return;
+      } catch (err) {
+        console.error(`Failed to load store data (attempt ${attempt}/${maxAttempts}):`, err);
+        if (attempt < maxAttempts) {
+          await new Promise(resolve => setTimeout(resolve, 800 * attempt));
+          continue;
+        }
+        set({
+          loading: false,
+          error: err.response?.data?.error || err.message || "Failed to load catalogue"
+        });
+      }
     }
   },
 

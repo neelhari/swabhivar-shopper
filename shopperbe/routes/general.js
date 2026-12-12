@@ -1005,4 +1005,81 @@ router.post('/delete-account-confirm', async (req, res) => {
   }
 });
 
+// Dynamic Sitemap for Website SEO (Includes all static pages, categories, active products, and stores)
+router.get('/sitemap.xml', async (req, res) => {
+  try {
+    const baseUrl = 'https://swabhivar.com';
+    
+    // 1. Static pages
+    const staticPages = [
+      { url: '/', priority: '1.0', changefreq: 'daily' },
+      { url: '/offers', priority: '0.9', changefreq: 'daily' },
+      { url: '/all-coupons', priority: '0.8', changefreq: 'weekly' },
+      { url: '/refer', priority: '0.7', changefreq: 'weekly' },
+      { url: '/about', priority: '0.7', changefreq: 'monthly' },
+      { url: '/contact', priority: '0.7', changefreq: 'monthly' },
+      { url: '/faqs', priority: '0.6', changefreq: 'monthly' },
+      { url: '/shipping-policy', priority: '0.5', changefreq: 'monthly' },
+      { url: '/returns-policy', priority: '0.5', changefreq: 'monthly' },
+      { url: '/privacy-policy', priority: '0.5', changefreq: 'monthly' },
+      { url: '/terms', priority: '0.5', changefreq: 'monthly' },
+      { url: '/delete-account', priority: '0.3', changefreq: 'monthly' }
+    ];
+
+    // 2. Fetch categories
+    const categoriesRes = await pool.query('SELECT id FROM categories ORDER BY id ASC');
+    const categories = (categoriesRes.rows || []).map(c => ({
+      url: `/category/${c.id}`,
+      priority: '0.8',
+      changefreq: 'weekly'
+    }));
+
+    // 3. Fetch active products
+    const productsRes = await pool.query(`
+      SELECT id, created_at 
+      FROM products 
+      WHERE is_deleted = false AND (status = 'Published' OR status IS NULL)
+      ORDER BY id DESC
+    `);
+    const products = (productsRes.rows || []).map(p => ({
+      url: `/product/${p.id}`,
+      priority: '0.8',
+      changefreq: 'daily',
+      lastmod: p.created_at ? new Date(p.created_at).toISOString().split('T')[0] : null
+    }));
+
+    // 4. Fetch approved stores
+    const storesRes = await pool.query(`SELECT id FROM vendors WHERE status = 'approved' ORDER BY id ASC`);
+    const stores = (storesRes.rows || []).map(s => ({
+      url: `/store/${s.id}`,
+      priority: '0.7',
+      changefreq: 'weekly'
+    }));
+
+    const allUrls = [...staticPages, ...categories, ...products, ...stores];
+
+    let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+    xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+    
+    for (const item of allUrls) {
+      xml += '  <url>\n';
+      xml += `    <loc>${baseUrl}${item.url}</loc>\n`;
+      if (item.lastmod) {
+        xml += `    <lastmod>${item.lastmod}</lastmod>\n`;
+      }
+      xml += `    <changefreq>${item.changefreq}</changefreq>\n`;
+      xml += `    <priority>${item.priority}</priority>\n`;
+      xml += '  </url>\n';
+    }
+    
+    xml += '</urlset>';
+
+    res.header('Content-Type', 'application/xml');
+    res.send(xml);
+  } catch (err) {
+    console.error('Sitemap generation error:', err);
+    res.status(500).send('Error generating sitemap');
+  }
+});
+
 module.exports = router;

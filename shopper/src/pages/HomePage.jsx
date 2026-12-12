@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShieldCheck, Truck, Award, Headset, ChevronRight, Store, MapPin } from 'lucide-react';
+import { Search, ShieldCheck, Truck, Award, Headset, ChevronRight, Store, MapPin, RefreshCw, WifiOff } from 'lucide-react';
 import { Header } from '../components/Header';
 import { ProductCard } from '../components/ProductCard';
 import { AdBanner } from '../components/AdBanner';
@@ -16,7 +16,7 @@ import imgAarti from '../assets/story_aarti.png';
 export function HomePage() {
   const container = useRef(null);
   const navigate = useNavigate();
-  const { products, categories, vendors, loading } = useStoreData();
+  const { products, categories, vendors, loading, error, fetchData } = useStoreData();
   const [banners, setBanners] = React.useState([]);
   const [collectionBanners, setCollectionBanners] = React.useState([]);
   const [bestsellerAds, setBestsellerAds] = React.useState([]);
@@ -205,7 +205,32 @@ export function HomePage() {
         )}
       </div>
 
+      {/* API Error / Offline Recovery Banner */}
+      {error && products.length === 0 && vendors.length === 0 && categories.length === 0 && (
+        <div className="max-w-[1280px] mx-auto px-4 mb-6">
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <WifiOff className="w-5 h-5" />
+              </div>
+              <div>
+                <h4 className="font-bold text-gray-900 text-sm">Unable to load latest stores and products</h4>
+                <p className="text-xs text-gray-600">{error}. Please check your internet connection and try again.</p>
+              </div>
+            </div>
+            <button
+              onClick={() => fetchData(true)}
+              className="inline-flex items-center gap-2 bg-brand-navy hover:bg-blue-900 text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-all active:scale-95 shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 1.5. Shop by Store (Vendors) */}
+      {(vendors.length > 0 || loading) && (
       <div className="animate-section z-30 mb-8 px-4 max-w-[1280px] mx-auto mt-8">
         <div className="flex justify-between items-end mb-4">
           <div>
@@ -230,15 +255,17 @@ export function HomePage() {
               <div className="p-3 pt-2">
                 <h4 className="font-bold text-gray-900 text-sm truncate">{vendor.business_name || 'Vendor Shop'}</h4>
                 <p className="mt-1 text-[11px] text-gray-500 truncate">
-                  {['Kanchipuram, TN', 'Varanasi, UP', 'Jaipur, RJ', 'Surat, GJ'][i % 4]} · ★ 4.{8 - (i % 3)}
+                  {vendor.address || 'Verified Shop'}
                 </p>
               </div>
             </Link>
           ))}
         </div>
       </div>
+      )}
 
       {/* 2. Categories Ribbon (Myntra Style) */}
+      {(categories.length > 0 || loading) && (
       <div className="animate-section z-30 mb-8 px-4 max-w-[1280px] mx-auto mt-4">
         <div className="flex justify-between items-end mb-4">
           <h3 className="text-2xl font-bold text-gray-900 tracking-tight font-serif">Shop by Category</h3>
@@ -273,6 +300,7 @@ export function HomePage() {
           })}
         </div>
       </div>
+      )}
 
       <div className="max-w-[1400px] mx-auto w-full px-4 md:px-6">
 
@@ -292,7 +320,7 @@ export function HomePage() {
                   const fallbackImages = [imgHeroBannerPremium, imgAarti, imgHeroBanner, imgHeroBannerPremium];
                   
                   return (
-                    <Link key={ad.id} to={ad.link_url || '#'} className="w-[160px] md:w-[180px] shrink-0 snap-start bg-white border border-gray-200 rounded-2xl overflow-hidden flex flex-col group hover:shadow-lg transition-shadow">
+                    <Link key={ad.id} to={ad.link_url || '/category/all'} className="w-[160px] md:w-[180px] shrink-0 snap-start bg-white border border-gray-200 rounded-2xl overflow-hidden flex flex-col group hover:shadow-lg transition-shadow">
                       <div className="py-3 text-center bg-white z-10 relative border-b border-gray-100">
                         <h4 className="font-bold text-gray-900 text-[14px] md:text-[15px] truncate px-2">{ad.title || "Category"}</h4>
                       </div>

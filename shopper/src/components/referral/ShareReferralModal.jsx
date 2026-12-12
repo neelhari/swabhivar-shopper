@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Store, ShoppingBag, ChevronRight, ArrowLeft, X, Copy, Check, Share2, MessageCircle } from 'lucide-react';
 import { toast } from 'react-toastify';
+import { Capacitor } from '@capacitor/core';
 import { registerModal } from '../../utils/backNavigation';
 
 export function ShareReferralModal({ isOpen, onClose, referralCode }) {
@@ -34,9 +35,12 @@ export function ShareReferralModal({ isOpen, onClose, referralCode }) {
     setModalStep('details');
   };
 
-  // Generate dynamic URLs based on current origin and referral code
+  // Always use the live domain when running inside Capacitor native shell
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-  const baseOrigin = (import.meta.env.VITE_APP_URL || currentOrigin).replace(/\/$/, '');
+  const fallbackOrigin = (Capacitor.isNativePlatform() || currentOrigin.includes('localhost'))
+    ? 'https://swabhivar.com'
+    : currentOrigin;
+  const baseOrigin = (import.meta.env.VITE_APP_URL || fallbackOrigin).replace(/\/$/, '');
   const code = (referralCode || '').trim();
 
   const vendorShareUrl = `${baseOrigin}/vendor-signup?ref=${code}`;

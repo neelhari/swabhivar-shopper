@@ -290,7 +290,13 @@ export function SignupPage() {
                 <span className="text-[11px] text-gray-400 font-medium px-1">or continue with</span>
                 <div className="flex-1 h-px bg-gray-100" />
               </div>
-              <button onClick={loginWithGoogle}
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await loginWithGoogle();
+                  if (res?.success) navigate('/');
+                  else if (res?.error) setLocalError(res.error);
+                }}
                 className="w-full flex items-center justify-center gap-3 bg-white border-2 border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-700 font-semibold py-3.5 rounded-2xl text-[15px] transition-all shadow-sm hover:shadow-md active:scale-[0.98] mb-5">
                 <GoogleIcon />
                 Continue with Google

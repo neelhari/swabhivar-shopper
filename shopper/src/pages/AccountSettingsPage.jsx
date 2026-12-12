@@ -60,7 +60,10 @@ export function AccountSettingsPage() {
     setDeleteError('');
     setDeleting(true);
     try {
-      await api.post('/auth/delete-account', { password: deletePassword });
+      const payload = deletePassword.trim().toUpperCase() === 'DELETE'
+        ? { confirmText: 'DELETE' }
+        : { password: deletePassword };
+      await api.post('/auth/delete-account', payload);
       logout();
       navigate('/?account_deleted=true');
     } catch (err) {
@@ -199,13 +202,13 @@ export function AccountSettingsPage() {
               <form onSubmit={handleDeleteAccount} className="space-y-4">
                 <div>
                   <label className="text-[11px] font-bold text-gray-600 uppercase tracking-wide block mb-1">
-                    Enter Current Password to Confirm
+                    Enter Password or Type DELETE to Confirm
                   </label>
                   <input
-                    type="password"
+                    type="text"
                     value={deletePassword}
                     onChange={(e) => setDeletePassword(e.target.value)}
-                    placeholder="Enter password"
+                    placeholder="Password or type DELETE"
                     required
                     className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 bg-gray-50"
                   />

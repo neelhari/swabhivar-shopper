@@ -1,15 +1,15 @@
 {
-  "short_name": "Shopper",
+  "short_name": "Swabhivar",
   "name": "Swabhivar Shoppers",
   "description": "Experience the next generation of e-commerce. Discover top quality products curated exclusively for you.",
   "icons": [
     {
-      "src": "/logo.png",
+      "src": "/icon-192.png",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "/logo.png",
+      "src": "/icon-512.png",
       "type": "image/png",
       "sizes": "512x512"
     }
@@ -20,4 +20,3 @@
   "display": "standalone",
   "orientation": "portrait"
 }
-

@@ -3,7 +3,12 @@
 
 <head>
   <meta charset="UTF-8" />
-  <link rel="icon" type="image/png" href="/logo.png" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.json" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -20,25 +25,76 @@
   <meta name="description"
     content="Experience the next generation of e-commerce. Discover top quality products curated exclusively for you. Shop easily, securely, and get fast delivery with Swabhivar Shoppers." />
   <meta name="keywords"
-    content="Swabhivar Shoppers, premium online shopping, ecommerce, buy online, electronics, fashion, home essentials, luxury marketplace, fast delivery, daily deals" />
+    content="Swabhivar, Swabhivar Shoppers, online shopping, ecommerce India, buy groceries, daily essentials, electronics, fashion, fast delivery, best deals" />
   <meta name="author" content="Swabhivar Shoppers" />
   <meta name="theme-color" content="#020617" />
+  <link rel="canonical" href="https://swabhivar.com/" />
+  <meta name="google-site-verification" content="RHf8hZSF0lOVf_49eJFk9vxkAmlX1PI2AK_zPL0FeJI" />
+
+  <!-- App Smart Banners -->
+  <meta name="google-play-app" content="app-id=com.swabhivar.shoppers" />
 
   <!-- Open Graph / Facebook / WhatsApp -->
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://swabhivarshoppers.com/" />
+  <meta property="og:url" content="https://swabhivar.com/" />
+  <meta property="og:site_name" content="Swabhivar Shoppers" />
   <meta property="og:title" content="Swabhivar Shoppers | Shop Smart. Live Better." />
   <meta property="og:description"
-    content="Experience the next generation of e-commerce. Discover top quality products curated exclusively for you." />
-  <meta property="og:image" content="https://swabhivarshoppers.com/logo.png" />
+    content="Experience the next generation of e-commerce. Discover top quality products curated exclusively for you. Fast delivery, trusted vendors, and daily savings." />
+  <meta property="og:image" content="https://swabhivar.com/logo.png" />
+  <meta property="og:locale" content="en_IN" />
 
   <!-- Twitter -->
   <meta property="twitter:card" content="summary_large_image" />
-  <meta property="twitter:url" content="https://swabhivarshoppers.com/" />
+  <meta property="twitter:url" content="https://swabhivar.com/" />
   <meta property="twitter:title" content="Swabhivar Shoppers | Shop Smart. Live Better." />
   <meta property="twitter:description"
-    content="Experience the next generation of e-commerce. Discover top quality products curated exclusively for you." />
-  <meta property="twitter:image" content="https://swabhivarshoppers.com/logo.png" />
+    content="Experience the next generation of e-commerce. Discover top quality products curated exclusively for you. Fast delivery, trusted vendors, and daily savings." />
+  <meta property="twitter:image" content="https://swabhivar.com/logo.png" />
+
+  <!-- Structured Data (JSON-LD) for Search Engines -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://swabhivar.com/#organization",
+        "name": "Swabhivar Shoppers",
+        "url": "https://swabhivar.com",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://swabhivar.com/logo.png",
+          "caption": "Swabhivar Shoppers"
+        },
+        "sameAs": [
+          "https://play.google.com/store/apps/details?id=com.swabhivar.shoppers"
+        ],
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "contactType": "Customer Support",
+          "email": "swabhivarshopper@gmail.com",
+          "areaServed": "IN"
+        }
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://swabhivar.com/#website",
+        "url": "https://swabhivar.com",
+        "name": "Swabhivar Shoppers",
+        "description": "Shop smart, live better with Swabhivar Shoppers. Fast delivery, trusted local vendors, and best prices.",
+        "publisher": {
+          "@id": "https://swabhivar.com/#organization"
+        },
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://swabhivar.com/?search={search_term_string}",
+          "query-input": "required name=search_term_string"
+        }
+      }
+    ]
+  }
+  </script>
   
   <style>
     /* Prevent white flash before React loads by setting the brand dark background */

@@ -32,6 +32,8 @@ import { DeleteAccountPage } from '../pages/DeleteAccountPage';
 import { ReferPage } from '../pages/ReferPage';
 import { WalletPage } from '../pages/WalletPage';
 import { StorePage } from '../pages/StorePage';
+import { StoresPage } from '../pages/StoresPage';
+import { NotFoundPage } from '../pages/NotFoundPage';
 
 function PageTransition({ children }) {
   return (
@@ -65,6 +67,7 @@ export function AnimatedAppRoutes() {
         <Route path="/all-coupons" element={<PageTransition><CouponsPage /></PageTransition>} />
         <Route path="/refer" element={<PageTransition><ReferPage /></PageTransition>} />
         <Route path="/wallet" element={<PageTransition><WalletPage /></PageTransition>} />
+        <Route path="/stores" element={<PageTransition><StoresPage /></PageTransition>} />
         <Route path="/store/:storeId" element={<PageTransition><StorePage /></PageTransition>} />
         <Route path="/collection/:type" element={<PageTransition><CollectionPage /></PageTransition>} />
         <Route path="/category/:categoryId" element={<PageTransition><CategoryListingPage /></PageTransition>} />
@@ -79,6 +82,7 @@ export function AnimatedAppRoutes() {
         <Route path="/my-addresses" element={<PageTransition><MyAddressesPage /></PageTransition>} />
         <Route path="/account-settings" element={<PageTransition><AccountSettingsPage /></PageTransition>} />
         <Route path="/delete-account" element={<PageTransition><DeleteAccountPage /></PageTransition>} />
+        <Route path="*" element={<PageTransition><NotFoundPage /></PageTransition>} />
       </Routes>
     </AnimatePresence>
   );

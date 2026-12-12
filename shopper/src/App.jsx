@@ -8,6 +8,7 @@ import { useAuthStore } from './store/useAuthStore';
 import { useCartStore } from './store/useCartStore';
 import { GlobalBackButtonListener } from './components/GlobalBackButtonListener';
 import { registerPushNotifications } from './services/pushNotificationService';
+import { initializeSocialLogin } from './utils/socialAuth';
 
 import { CustomerRoutes } from './routes/CustomerRoutes';
 import { VendorRoutes } from './routes/VendorRoutes';
@@ -52,6 +53,16 @@ function App() {
 
   useEffect(() => {
     fetchData();
+    initializeSocialLogin().catch(() => {});
+
+    const handleOnline = () => {
+      const state = useStoreData.getState();
+      if (state.error || state.products.length === 0) {
+        fetchData(true);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
   }, [fetchData]);
 
   // Capture incoming referral parameters globally (?ref=... or ?referral=...)

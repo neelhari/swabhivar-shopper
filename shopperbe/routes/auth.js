@@ -680,6 +680,11 @@ router.post('/login', async (req, res) => {
     for (const candidate of result.rows) {
       const isMatch = await bcrypt.compare(password, candidate.password_hash);
       if (isMatch) {
+        // Admin accounts bypass mobile OTP requirement
+        if (candidate.role === 'admin') {
+          authenticatedUser = candidate;
+          break;
+        }
         if (!candidate.is_verified) {
           hasUnverifiedMatch = true;
           continue; // check if there is an active verified account matching credentials
@@ -948,7 +953,7 @@ router.put('/change-password', authMiddleware, async (req, res) => {
 // POST /api/auth/delete-account
 // Secure customer in-app account deletion compliant with Google Play & App Store policies
 router.post('/delete-account', authMiddleware, async (req, res) => {
-  const { password, reason } = req.body;
+  const { password, confirmText, reason } = req.body;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -967,11 +972,12 @@ router.post('/delete-account', authMiddleware, async (req, res) => {
       return res.status(403).json({ error: 'Admin accounts cannot be deleted here.' });
     }
 
-    // Verify password if account has a password
-    if (user.password_hash) {
+    // Verify either explicit DELETE confirmation (for OAuth/Google users) or account password
+    const confirmedByKeyword = String(confirmText || '').trim().toUpperCase() === 'DELETE';
+    if (!confirmedByKeyword && user.password_hash) {
       if (!password) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ error: 'Please enter your current password to confirm deletion.' });
+        return res.status(400).json({ error: 'Please enter your password or type DELETE to confirm.' });
       }
       const valid = await bcrypt.compare(password, user.password_hash);
       if (!valid) {
@@ -1260,8 +1266,8 @@ router.get('/google/callback', async (req, res) => {
   }
 });
 
-// 3. POST /api/auth/google/verify - Verify native Android ID Token (Direct)
-router.post('/google/verify', async (req, res) => {
+// 3. POST /api/auth/google & /api/auth/google/verify - Verify native Android ID Token
+router.post(['/google', '/google/verify'], async (req, res) => {
   try {
     const { idToken } = req.body;
     if (!idToken) return res.status(400).json({ error: 'idToken is required' });

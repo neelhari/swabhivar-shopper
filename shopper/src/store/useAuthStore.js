@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import api, { BACKEND_URL } from '../utils/api';
 import { registerPushNotifications, unregisterPushNotifications } from '../services/pushNotificationService';
+import { performGoogleLogin } from '../utils/socialAuth';
+import { Capacitor } from '@capacitor/core';
 
 const BACKEND = BACKEND_URL.replace('/api', '') || 'https://api.swabhivar.com';
 
@@ -168,9 +170,36 @@ export const useAuthStore = create((set, get) => ({
 
   isLoggedIn: () => !!get().token,
 
-  // Google OAuth - redirects to backend which handles Google flow
-  loginWithGoogle: () => {
-    window.location.href = `${BACKEND}/api/auth/google`;
+  // Google OAuth - Native SocialLogin on Android/iOS, Web redirect on browser
+  loginWithGoogle: async () => {
+    if (Capacitor.isNativePlatform()) {
+      set({ loading: true, error: null });
+      try {
+        const idToken = await performGoogleLogin();
+        const { data } = await api.post('/auth/google', { idToken });
+        localStorage.setItem('token', data.token);
+        set({ token: data.token, user: data.user, loading: false });
+        registerPushNotifications('customer');
+        return { success: true, user: data.user };
+      } catch (err) {
+        set({ loading: false });
+        const rawMsg = err?.message || err?.error || (typeof err === 'string' ? err : '');
+        let error = 'Google login failed. Please try again.';
+        if (/cancel|dismiss|abort|closed|user_cancel|cancelled|canceled|16/i.test(rawMsg)) {
+          error = 'Google login was cancelled.';
+        } else if (/network|offline|connect|internet|timeout|unavailable|econnrefused/i.test(rawMsg)) {
+          error = 'Network error. Please check your internet connection.';
+        } else if (err.response?.data?.error) {
+          error = err.response.data.error;
+        } else if (rawMsg && rawMsg !== '[object Object]') {
+          error = rawMsg;
+        }
+        set({ error });
+        return { success: false, error };
+      }
+    } else {
+      window.location.href = `${BACKEND}/api/auth/google`;
+    }
   },
 
   // Called on redirect back from Google with ?token=xxx in URL

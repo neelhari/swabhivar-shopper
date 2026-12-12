@@ -2,58 +2,58 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <!-- Homepage -->
   <url>
-    <loc>https://swabhivarshoppers.com/</loc>
+    <loc>https://swabhivar.com/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <!-- Main Sections -->
   <url>
-    <loc>https://swabhivarshoppers.com/about</loc>
+    <loc>https://swabhivar.com/about</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://swabhivarshoppers.com/contact</loc>
+    <loc>https://swabhivar.com/contact</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://swabhivarshoppers.com/best-sellers</loc>
+    <loc>https://swabhivar.com/best-sellers</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://swabhivarshoppers.com/trending</loc>
+    <loc>https://swabhivar.com/trending</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://swabhivarshoppers.com/top-picks</loc>
+    <loc>https://swabhivar.com/top-picks</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://swabhivarshoppers.com/faq</loc>
+    <loc>https://swabhivar.com/faq</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://swabhivarshoppers.com/shipping-policy</loc>
+    <loc>https://swabhivar.com/shipping-policy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://swabhivarshoppers.com/returns-policy</loc>
+    <loc>https://swabhivar.com/returns-policy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://swabhivarshoppers.com/privacy-policy</loc>
+    <loc>https://swabhivar.com/privacy-policy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://swabhivarshoppers.com/terms</loc>
+    <loc>https://swabhivar.com/terms</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
