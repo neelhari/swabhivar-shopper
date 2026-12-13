@@ -36,6 +36,10 @@ const WORKFLOW_STATUSES = [
 ];
 
 export function AdminReturnsPage() {
+  const [activeTab, setActiveTab] = useState('returns'); // 'returns' | 'cancelled'
+  const [cancelledFilter, setCancelledFilter] = useState('ALL'); // 'ALL' | 'online' | 'cod'
+  const [cancelledOrders, setCancelledOrders] = useState([]);
+  const [refundingOrderId, setRefundingOrderId] = useState(null);
   const [returns, setReturns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -75,19 +79,52 @@ export function AdminReturnsPage() {
     try {
       setLoading(true);
       const token = localStorage.getItem('token');
-      const res = await fetch(`${BACKEND_URL}/returns/admin/list`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const [retRes, canRes] = await Promise.all([
+        fetch(`${BACKEND_URL}/returns/admin/list`, { headers: { 'Authorization': `Bearer ${token}` } }),
+        fetch(`${BACKEND_URL}/returns/admin/cancelled-orders`, { headers: { 'Authorization': `Bearer ${token}` } })
+      ]);
+      if (retRes.ok) {
+        const data = await retRes.json();
         setReturns(data.returns || []);
       } else {
         toast.error('Failed to load return requests');
+      }
+      if (canRes.ok) {
+        const canData = await canRes.json();
+        setCancelledOrders(canData.cancelledOrders || []);
       }
     } catch {
       toast.error('Communication error with server');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleMarkCancelledRefunded = async (order) => {
+    const utr = window.prompt(`Enter Refund UTR / Reference for ${order.order_number} (₹${order.total}):`, '');
+    if (utr === null) return;
+    setRefundingOrderId(order.id);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`${BACKEND_URL}/returns/admin/cancelled-orders/${order.id}/refund`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ refund_utr: utr.trim() })
+      });
+      if (res.ok) {
+        toast.success(`Refund recorded & vendor wallet verified for ${order.order_number}`);
+        await fetchReturns();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || 'Failed to mark refund');
+      }
+    } catch {
+      toast.error('Server error recording refund');
+    } finally {
+      setRefundingOrderId(null);
     }
   };
 
@@ -322,6 +359,129 @@ export function AdminReturnsPage() {
           {loading ? 'Refreshing...' : 'Refresh All'}
         </button>
       </div>
+
+      {/* Compact Section Switcher: Return Requests vs Cancelled Orders */}
+      <div className="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs w-fit">
+        <button
+          onClick={() => setActiveTab('returns')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${activeTab === 'returns' ? 'bg-[#036e26] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'}`}
+        >
+          Return Requests ({returns.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('cancelled')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${activeTab === 'cancelled' ? 'bg-[#036e26] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'}`}
+        >
+          Cancelled Orders ({cancelledOrders.length})
+        </button>
+      </div>
+
+      {activeTab === 'cancelled' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { id: 'ALL', label: `All Cancelled (${cancelledOrders.length})` },
+              { id: 'online', label: `Online / Prepaid (${cancelledOrders.filter(o => o.payment_category === 'online').length})` },
+              { id: 'cod', label: `Cash on Delivery (${cancelledOrders.filter(o => o.payment_category === 'cod').length})` }
+            ].map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setCancelledFilter(tab.id)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                  cancelledFilter === tab.id
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            {cancelledOrders.filter(o => cancelledFilter === 'ALL' || o.payment_category === cancelledFilter).length === 0 ? (
+              <div className="p-12 text-center text-slate-400 text-xs">No cancelled orders in this category.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                    <tr>
+                      <th className="py-3 px-4">Order</th>
+                      <th className="py-3 px-4">Customer</th>
+                      <th className="py-3 px-4">Payment Mode</th>
+                      <th className="py-3 px-4">Amount</th>
+                      <th className="py-3 px-4">Vendor Wallet</th>
+                      <th className="py-3 px-4">Customer Refund</th>
+                      <th className="py-3 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                    {cancelledOrders
+                      .filter(o => cancelledFilter === 'ALL' || o.payment_category === cancelledFilter)
+                      .map(o => (
+                        <tr key={o.id} className="hover:bg-slate-50/60">
+                          <td className="py-3 px-4">
+                            <div className="font-bold text-slate-900 font-mono">{o.order_number}</div>
+                            <div className="text-[10px] text-slate-400">{new Date(o.created_at).toLocaleString()}</div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-slate-800">{o.customer_name || 'Customer'}</div>
+                            <div className="text-[10px] text-slate-500">{o.customer_phone || o.customer_email || '-'}</div>
+                          </td>
+                          <td className="py-3 px-4">
+                            {o.payment_category === 'online' ? (
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                Online (Prepaid)
+                              </span>
+                            ) : (
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                                Cash on Delivery
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 font-bold text-slate-900">₹{parseFloat(o.total || 0).toLocaleString()}</td>
+                          <td className="py-3 px-4">
+                            {parseFloat(o.vendor_credited_amount || 0) === 0 ? (
+                              <span className="text-[10px] text-slate-500">Not Credited</span>
+                            ) : o.vendor_reversed ? (
+                              <span className="text-[10px] font-bold text-emerald-700">Deducted (-₹{o.vendor_reversed_amount})</span>
+                            ) : (
+                              <span className="text-[10px] font-bold text-amber-700">Pending Deduction</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
+                            {o.payment_category === 'cod' ? (
+                              <span className="text-[10px] text-slate-400">No Refund Needed</span>
+                            ) : o.customer_refund_status === 'refunded' ? (
+                              <div>
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-800">Refunded</span>
+                                {o.customer_refund_utr && <div className="text-[10px] text-slate-500 mt-0.5 font-mono">UTR: {o.customer_refund_utr}</div>}
+                              </div>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Refund Pending</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            {o.payment_category === 'online' && o.customer_refund_status !== 'refunded' && (
+                              <button
+                                onClick={() => handleMarkCancelledRefunded(o)}
+                                disabled={refundingOrderId === o.id}
+                                className="px-3 py-1.5 rounded-lg bg-[#036e26] hover:bg-[#025a1f] text-white text-[11px] font-bold disabled:opacity-50"
+                              >
+                                {refundingOrderId === o.id ? 'Saving...' : 'Mark Refunded'}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+      <>
 
       {/* KPI Metrics */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -1056,6 +1216,8 @@ export function AdminReturnsPage() {
             </div>
           </form>
         </div>
+      )}
+      </>
       )}
     </div>
   );

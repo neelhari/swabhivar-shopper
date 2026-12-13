@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.swabhivar.vendor",
+      "sha256_cert_fingerprints": [
+        "B2:04:4B:62:66:EA:A8:CE:86:DA:E3:92:81:9B:36:87:50:91:48:FE:54:8B:DF:31:99:50:3D:20:78:EF:3A:8D"
+      ]
+    }
+  }
+]

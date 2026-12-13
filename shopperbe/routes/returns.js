@@ -1264,4 +1264,107 @@ router.post('/admin/:id/message', adminAuth, async (req, res) => {
   }
 });
 
+// Ensure refund tracking columns exist on orders table
+async function ensureOrderRefundColumns(client = pool) {
+  await client.query(`
+    ALTER TABLE orders
+      ADD COLUMN IF NOT EXISTS customer_refund_status VARCHAR(50) DEFAULT 'pending',
+      ADD COLUMN IF NOT EXISTS customer_refund_utr VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS customer_refunded_at TIMESTAMP
+  `);
+}
+
+// GET /api/returns/admin/cancelled-orders - All cancelled orders split by Online vs COD
+router.get('/admin/cancelled-orders', adminAuth, async (req, res) => {
+  try {
+    await ensureOrderRefundColumns();
+    const result = await pool.query(`
+      SELECT o.id, o.order_number, o.total, o.payment_method, o.payment_status, o.status,
+             o.created_at, o.customer_refund_status, o.customer_refund_utr, o.customer_refunded_at,
+             u.name AS customer_name, u.email AS customer_email, u.phone AS customer_phone,
+             COALESCE((
+               SELECT SUM(vt.amount) FROM vendor_transactions vt
+               WHERE vt.order_number = o.order_number AND vt.type = 'credit'
+             ), 0) AS vendor_credited_amount,
+             COALESCE((
+               SELECT SUM(vt.amount) FROM vendor_transactions vt
+               WHERE vt.order_number = o.order_number AND vt.type = 'reversal'
+             ), 0) AS vendor_reversed_amount
+      FROM orders o
+      LEFT JOIN users u ON o.user_id = u.id
+      WHERE LOWER(COALESCE(o.status, '')) = 'cancelled'
+      ORDER BY o.created_at DESC
+    `);
+
+    const orders = (result.rows || []).map(row => {
+      const pm = String(row.payment_method || '').toLowerCase();
+      const isCod = pm === 'cod' || pm === 'cash_on_delivery';
+      return {
+        ...row,
+        is_cod: isCod,
+        payment_category: isCod ? 'cod' : 'online',
+        customer_refund_status: isCod ? 'not_required' : (row.customer_refund_status || 'pending'),
+        vendor_reversed: parseFloat(row.vendor_reversed_amount || 0) >= parseFloat(row.vendor_credited_amount || 0)
+      };
+    });
+
+    res.json({ cancelledOrders: orders });
+  } catch (err) {
+    console.error('cancelled-orders fetch error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/returns/admin/cancelled-orders/:orderId/refund - Mark online cancelled order refunded & reverse vendor credit
+router.put('/admin/cancelled-orders/:orderId/refund', adminAuth, async (req, res) => {
+  const { refund_utr } = req.body || {};
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureOrderRefundColumns(client);
+
+    const orderRes = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [req.params.orderId]);
+    if (!orderRes.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Order not found' });
+    }
+    const order = orderRes.rows[0];
+
+    // Ensure vendor credits are reversed if not already reversed
+    if (order.order_number) {
+      const vCredits = await client.query(
+        'SELECT DISTINCT vendor_id FROM vendor_transactions WHERE order_number = $1 AND type = $2',
+        [order.order_number, 'credit']
+      );
+      const vendorAccountingService = require('../services/vendorAccountingService');
+      for (const row of vCredits.rows) {
+        await vendorAccountingService.reverseVendorOrderCredit({
+          vendorId: row.vendor_id,
+          orderNumber: order.order_number,
+          reason: 'Order cancelled — Customer refund processed',
+          client
+        });
+      }
+    }
+
+    const updated = await client.query(
+      `UPDATE orders
+       SET customer_refund_status = 'refunded',
+           customer_refund_utr = $1,
+           customer_refunded_at = NOW()
+       WHERE id = $2
+       RETURNING *`,
+      [String(refund_utr || '').trim() || null, req.params.orderId]
+    );
+
+    await client.query('COMMIT');
+    res.json({ success: true, order: updated.rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
 module.exports = router;

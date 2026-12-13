@@ -498,6 +498,15 @@ router.put('/orders/:id/status', async (req, res) => {
       });
     }
 
+    if (status === 'delivered' && order.status !== 'delivered') {
+      const vendorAccountingService = require('../services/vendorAccountingService');
+      await vendorAccountingService.scheduleReturnWindowRelease({
+        orderId: order.id,
+        items: order.items,
+        client
+      });
+    }
+
     await client.query(
       `UPDATE orders 
        SET status = $1,
@@ -830,6 +839,8 @@ router.get('/categories', async (req, res) => {
 // --- Vendor Transactions (Payout History) ---
 router.get('/transactions', async (req, res) => {
   try {
+    const vendorAccountingService = require('../services/vendorAccountingService');
+    await vendorAccountingService.releaseEligibleReturnHolds();
     const result = await pool.query(
       'SELECT * FROM vendor_transactions WHERE vendor_id = $1 ORDER BY created_at DESC',
       [req.vendorId]

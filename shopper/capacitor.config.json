@@ -1,25 +1,17 @@
 {
-  "appId": "com.swabhivar.shoppers",
-  "appName": "Swabhivar Shoppers",
-  "webDir": "dist-customer",
+  "appId": "com.swabhivar.vendor",
+  "appName": "Swabhivar Vendor",
+  "webDir": "dist-vendor",
   "server": {
     "androidScheme": "https"
   },
   "android": {
-    "path": "android",
+    "path": "android-vendor",
     "allowMixedContent": true
   },
   "plugins": {
     "PushNotifications": {
       "presentationOptions": ["badge", "sound", "alert"]
-    },
-    "SocialLogin": {
-      "providers": {
-        "google": true,
-        "facebook": false,
-        "apple": false,
-        "twitter": false
-      }
     }
   }
 }

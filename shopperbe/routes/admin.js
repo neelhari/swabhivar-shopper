@@ -167,6 +167,15 @@ router.put('/orders/:id/status', async (req, res) => {
       }
     }
 
+    if (status === 'delivered' && order.status !== 'delivered') {
+      const vendorAccountingService = require('../services/vendorAccountingService');
+      await vendorAccountingService.scheduleReturnWindowRelease({
+        orderId: order.id,
+        items: order.items,
+        client
+      });
+    }
+
     const result = await client.query(
       `UPDATE orders 
        SET status = $1,
@@ -736,6 +745,8 @@ router.delete('/categories/:id', async (req, res) => {
 // --- VENDORS ---
 router.get('/vendors', async (req, res) => {
   try {
+    const vendorAccountingService = require('../services/vendorAccountingService');
+    await vendorAccountingService.releaseEligibleReturnHolds();
     const result = await pool.query(`
       SELECT v.id, v.name, v.store_name, v.email, v.phone, v.address, v.status, v.wallet_balance, v.created_at,
              COALESCE(v.outstanding_debt, 0) as outstanding_debt,

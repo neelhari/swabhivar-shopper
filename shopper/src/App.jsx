@@ -9,6 +9,7 @@ import { useCartStore } from './store/useCartStore';
 import { GlobalBackButtonListener } from './components/GlobalBackButtonListener';
 import { registerPushNotifications } from './services/pushNotificationService';
 import { initializeSocialLogin } from './utils/socialAuth';
+import { App as CapacitorApp } from '@capacitor/app';
 
 import { CustomerRoutes } from './routes/CustomerRoutes';
 import { VendorRoutes } from './routes/VendorRoutes';
@@ -65,7 +66,7 @@ function App() {
     return () => window.removeEventListener('online', handleOnline);
   }, [fetchData]);
 
-  // Capture incoming referral parameters globally (?ref=... or ?referral=...)
+  // Capture incoming referral parameters globally (?ref=... or ?referral=...) and App Links
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -76,6 +77,23 @@ function App() {
     } catch (e) {
       // Ignore in non-browser/restricted environments
     }
+
+    let listenerHandle;
+    CapacitorApp.addListener('appUrlOpen', (event) => {
+      try {
+        const url = new URL(event.url);
+        const ref = url.searchParams.get('ref') || url.searchParams.get('referral');
+        if (ref) {
+          localStorage.setItem('pending_referral_code', ref.trim());
+        }
+        const dest = url.pathname + url.search;
+        if (dest && dest !== window.location.pathname + window.location.search) {
+          window.location.href = dest;
+        }
+      } catch {}
+    }).then(h => { listenerHandle = h; }).catch(() => {});
+
+    return () => { listenerHandle?.remove?.(); };
   }, []);
 
   useEffect(() => {

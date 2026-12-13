@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, User, Phone, Store, ArrowRight, ShieldCheck, CheckCircle2, CreditCard, Tag, MapPin, Truck, XCircle } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { Mail, Lock, User, Phone, Store, ArrowRight, ShieldCheck, CheckCircle2, CreditCard, Tag, MapPin, Truck, XCircle, Smartphone, Copy } from 'lucide-react';
 import { toast } from 'react-toastify';
 import logo from '../../assets/logo.png';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -52,6 +53,18 @@ export function VendorSignupPage() {
       const ref = params.get('ref') || params.get('referral') || localStorage.getItem('pending_referral_code');
       if (ref) {
         setFormData(prev => ({ ...prev, referralCode: ref.trim() }));
+      }
+      // Restore any locally saved verified payment for this email/session
+      const savedPay = localStorage.getItem('pending_vendor_payment');
+      if (savedPay) {
+        const parsed = JSON.parse(savedPay);
+        if (parsed?.paymentId) {
+          setPaymentId(parsed.paymentId);
+          setPaymentDone(true);
+          setRecoveredPaid(true);
+          if (parsed.email) setFormData(prev => ({ ...prev, email: prev.email || parsed.email }));
+          if (parsed.planId) setSelectedPlan(prev => prev || { id: parsed.planId, name: parsed.planName || 'Selected Plan', price: parsed.planPrice || 0 });
+        }
       }
     } catch (e) {
       console.warn('Could not read referral code from URL:', e);
@@ -137,6 +150,15 @@ export function VendorSignupPage() {
           const paidId = response.razorpay_payment_id;
           setPaymentId(paidId);
           setPaymentDone(true);
+          try {
+            localStorage.setItem('pending_vendor_payment', JSON.stringify({
+              email: formData.email.trim().toLowerCase(),
+              planId: selectedPlan.id,
+              planName: selectedPlan.name,
+              planPrice: selectedPlan.price,
+              paymentId: paidId
+            }));
+          } catch {}
           toast.success('Payment verified! Sending verification OTP to your mobile number via SMS...');
           await submitVendorSignup(paidId);
         },
@@ -341,6 +363,51 @@ export function VendorSignupPage() {
           </div>
           <p className="text-gray-500">Apply to sell your products on Swabhivar Shoppers</p>
         </div>
+
+        {/* App-First Download Banner for Web Visitors */}
+        {!Capacitor.isNativePlatform() && (
+          <div className="mb-6 bg-gradient-to-r from-[#012980] to-[#023ea8] text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                <Smartphone className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <h3 className="font-bold text-sm sm:text-base">Register Faster in the Swabhivar Vendor App</h3>
+                <p className="text-xs text-blue-100 mt-0.5">
+                  Download the app for instant GPay, PhonePe &amp; Paytm UPI checkout.
+                  {formData.referralCode && (
+                    <span className="block mt-1 font-semibold text-amber-300">
+                      Referral Code: {formData.referralCode}
+                    </span>
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+              {formData.referralCode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(formData.referralCode);
+                    toast.success(`Referral code "${formData.referralCode}" copied!`);
+                  }}
+                  className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy Code
+                </button>
+              )}
+              <a
+                href={`https://play.google.com/store/apps/details?id=com.swabhivar.vendor${formData.referralCode ? `&referrer=${encodeURIComponent('ref=' + formData.referralCode)}` : ''}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 sm:flex-initial text-center px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#012980] text-xs font-extrabold shadow-sm transition-colors"
+              >
+                Download App
+              </a>
+            </div>
+          </div>
+        )}
 
         <div className="bg-white rounded-[32px] p-8 sm:p-10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-[#012980]/5 to-transparent rounded-full -translate-y-1/2 translate-x-1/2 blur-3xl pointer-events-none"></div>
@@ -657,7 +724,10 @@ export function VendorSignupPage() {
 
                       return (
                         <button key={plan.id} type="button"
-                          onClick={() => { setSelectedPlan(plan); setPaymentDone(false); setPaymentId(''); }}
+                          onClick={() => {
+                            setSelectedPlan(plan);
+                            if (!paymentDone) { setPaymentId(''); }
+                          }}
                           className={`relative p-5 rounded-[20px] border-2 text-left transition-all flex flex-col group ${
                             selectedPlan?.id === plan.id
                               ? 'border-[#012980] bg-gradient-to-br from-[#012980]/5 to-transparent shadow-[0_8px_20px_rgba(254,102,3,0.1)]'

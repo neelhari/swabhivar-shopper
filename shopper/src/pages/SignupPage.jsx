@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, ArrowLeft, Mail, Lock, User, Phone, ShieldCheck, CheckCircle2, Tag } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { Eye, EyeOff, ArrowLeft, Mail, Lock, User, Phone, ShieldCheck, CheckCircle2, Tag, Smartphone } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import logo from '../assets/logo.png';
 
@@ -219,6 +220,26 @@ export function SignupPage() {
 
           {step === 'form' ? (
             <>
+              {!Capacitor.isNativePlatform() && (
+                <div className="mb-5 bg-blue-50 border border-blue-200 rounded-2xl p-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Smartphone className="w-4 h-4 text-[#012980] shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#012980] truncate">Get Swabhivar Shoppers App</p>
+                      <p className="text-[11px] text-gray-600 truncate">Faster checkout &amp; order tracking</p>
+                    </div>
+                  </div>
+                  <a
+                    href={`https://play.google.com/store/apps/details?id=com.swabhivar.shoppers${form.referralCode ? `&referrer=${encodeURIComponent('ref=' + form.referralCode)}` : ''}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-xl bg-[#012980] text-white text-[11px] font-bold shrink-0 hover:bg-blue-900"
+                  >
+                    Download
+                  </a>
+                </div>
+              )}
+
               <div className="mb-6">
                 <h2 className="text-2xl font-extrabold text-[#0b162c]" style={{ fontFamily: 'Georgia, serif' }}>Create Account ✨</h2>
                 <p className="text-[13px] text-gray-500 mt-1.5">Join thousands of happy SWABHIVAR shoppers</p>

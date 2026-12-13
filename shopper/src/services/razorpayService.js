@@ -70,12 +70,27 @@ export const openRazorpayCheckout = async (options) => {
       throw err;
     }
   } else {
-    // Web browser fallback
+    // Web browser fallback: prioritize UPI block at the top
     const loaded = await loadRazorpayWeb();
     if (!loaded) {
       throw new Error('Failed to load Razorpay payment SDK. Please check your internet connection.');
     }
-    const rzp = new window.Razorpay(options);
+    const webOptions = {
+      ...options,
+      config: options.config || {
+        display: {
+          blocks: {
+            upi: {
+              name: 'Pay via UPI (GPay / PhonePe / Paytm)',
+              instruments: [{ method: 'upi' }]
+            }
+          },
+          sequence: ['block.upi'],
+          preferences: { show_default_blocks: true }
+        }
+      }
+    };
+    const rzp = new window.Razorpay(webOptions);
     rzp.open();
     return { success: true };
   }
