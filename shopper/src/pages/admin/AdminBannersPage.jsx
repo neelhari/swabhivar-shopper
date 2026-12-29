@@ -12,6 +12,12 @@ const PLACEMENT_CONFIG = {
     aspect: "aspect-[21/9]",
     hint: "Recommended: 1920x800 or 16:9 landscape. Displays in top hero carousel on Home."
   },
+  offer_banner: {
+    label: "Homepage Offers Strip",
+    badge: "bg-orange-50 text-orange-700 border-orange-200",
+    aspect: "aspect-[3/1]",
+    hint: "Recommended: 1200x360 wide strip. Displays below the location bar and above the Hero Slider on Home."
+  },
   category_banner: {
     label: "Shop / Category Page Banner",
     badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -35,6 +41,7 @@ const PLACEMENT_CONFIG = {
 const TABS = [
   { value: "all", label: "All Banners" },
   { value: "homepage_hero", label: "Homepage Top Slider" },
+  { value: "offer_banner", label: "Homepage Offers Strip" },
   { value: "category_banner", label: "Shop / Category Page" },
   { value: "collection_banner", label: "Beautiful Collections" },
   { value: "budget_banner", label: "Shop By Budget" }
@@ -381,6 +388,7 @@ export function AdminBannersPage() {
                   className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-gray-900 text-sm font-semibold focus:outline-none focus:border-brand-navy focus:bg-white transition-all"
                 >
                   <option value="homepage_hero">Homepage Top Slider (Main carousel on Home)</option>
+                  <option value="offer_banner">Homepage Offers Strip (Below location bar, above Hero)</option>
                   <option value="category_banner">Shop / Category Page Banner (Above product catalogue)</option>
                   <option value="collection_banner">Beautiful Collections (Wedding, Festival, Office, Casual cards)</option>
                   <option value="budget_banner">Shop By Budget (Budget deal cards on Home)</option>

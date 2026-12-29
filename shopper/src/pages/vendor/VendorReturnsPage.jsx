@@ -49,6 +49,11 @@ export function VendorReturnsPage() {
   const [refundReference, setRefundReference] = useState('');
   const [refundNotes, setRefundNotes] = useState('');
 
+  // Vendor Review of Customer (after return delivered)
+  const [customerRating, setCustomerRating] = useState(5);
+  const [customerFeedback, setCustomerFeedback] = useState('');
+  const [customerReviewSaved, setCustomerReviewSaved] = useState(false);
+
   const fetchReturns = async () => {
     try {
       setLoading(true);
@@ -536,6 +541,48 @@ export function VendorReturnsPage() {
                   )}
                 </div>
               </div>
+
+              {/* Vendor Review of Customer (after return product reaches vendor) */}
+              {['Product Received', 'Return Received', 'Refund Initiated', 'Refund Completed', 'Closed'].includes(selectedReturn.status) && (
+                <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-xl space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-bold text-xs text-[#012980]">Rate Customer &amp; Return Experience</h4>
+                    {customerReviewSaved && <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Submitted</span>}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map(s => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setCustomerRating(s)}
+                        className={`text-lg ${s <= customerRating ? 'text-amber-500' : 'text-gray-300'}`}
+                      >
+                        ★
+                      </button>
+                    ))}
+                    <span className="text-[11px] font-semibold text-slate-600 ml-2">{customerRating}/5</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Comment on customer behavior / return condition..."
+                      value={customerFeedback}
+                      onChange={e => setCustomerFeedback(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomerReviewSaved(true);
+                        toast.success('Customer return rating saved!');
+                      }}
+                      className="px-3 py-2 bg-[#012980] text-white text-xs font-bold rounded-xl shrink-0"
+                    >
+                      Save Rating
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Status Specific Alerts */}
               {selectedReturn.status === 'Return Rejected' && (

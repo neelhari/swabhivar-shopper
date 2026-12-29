@@ -83,17 +83,40 @@ router.post('/signup', async (req, res) => {
   } = req.body;
 
   if (!email || !password || !store_name) return res.status(400).json({ error: 'Missing required fields' });
-  if (!plan_id || !payment_id) return res.status(400).json({ error: 'Subscription payment required' });
 
-  // 1. Strict server-side payment verification before OTP issuance
-  const isPaymentValid = await verifyServerSidePayment(payment_id);
-  if (!isPaymentValid) {
-    return res.status(400).json({ error: 'Invalid, already used or unverified Razorpay payment ID. Please complete payment.' });
+  const isFreeRegistration = !payment_id || payment_id === 'FREE_UNLIMITED_PLAN';
+  if (!isFreeRegistration) {
+    // 1. Strict server-side payment verification before OTP issuance for paid plans
+    const isPaymentValid = await verifyServerSidePayment(payment_id);
+    if (!isPaymentValid) {
+      return res.status(400).json({ error: 'Invalid, already used or unverified Razorpay payment ID. Please complete payment.' });
+    }
   }
 
   // 2. Validate mandatory Pickup Address
   if (!pickup_contact_name || !pickup_phone || !pickup_address_line1 || !pickup_city || !pickup_state || !pickup_pincode) {
     return res.status(400).json({ error: 'All mandatory pickup address fields must be provided (Contact person, Phone, Address Line 1, City, State, Pincode).' });
+  }
+
+  // 2b. Serviceable Area Check (Admin Manage Areas: State -> District -> Town/Village)
+  try {
+    const areasCountRes = await pool.query('SELECT COUNT(*)::int AS cnt FROM serviceable_areas');
+    if ((areasCountRes.rows[0]?.cnt || 0) > 0) {
+      const areaMatch = await pool.query(
+        `SELECT id FROM serviceable_areas
+         WHERE LOWER(state) = LOWER($1)
+           AND (LOWER(town) = LOWER($2) OR LOWER(district) = LOWER($2))
+         LIMIT 1`,
+        [pickup_state.trim(), pickup_city.trim()]
+      );
+      if (areaMatch.rows.length === 0) {
+        return res.status(403).json({
+          error: 'We are not available in your area yet. We will be there soon!'
+        });
+      }
+    }
+  } catch (areaErr) {
+    // If serviceable_areas table doesn't exist yet, allow signup cleanly
   }
 
   let cleanPrimaryPhone;

@@ -125,7 +125,7 @@ router.get('/orders', async (req, res) => {
     const vendorsMap = {};
     vendorsRes.rows.forEach(v => { vendorsMap[v.id] = v; });
 
-    const orders = result.rows.map(order => 
+    const orders = result.rows.map(order =>
       orderDispatchService.formatOrderPackages(order, payouts, shipments, vendorsMap)
     );
 
@@ -281,10 +281,10 @@ router.post('/orders/:id/ship', async (req, res) => {
     }
 
     let items = [];
-    try { items = typeof order.items === 'string' ? JSON.parse(order.items) : (order.items || []); } catch(e) {}
-    
+    try { items = typeof order.items === 'string' ? JSON.parse(order.items) : (order.items || []); } catch (e) { }
+
     let address = {};
-    try { address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {}); } catch(e) {}
+    try { address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {}); } catch (e) { }
 
     // Group items by owner: vendorId or 'admin'
     const grouped = {};
@@ -356,7 +356,7 @@ router.post('/orders/:id/ship', async (req, res) => {
       }));
 
       const groupSubtotal = groupItems.reduce(
-        (acc, item) => acc + (parseInt(item.qty || 1, 10) * parseFloat(item.variant?.price || item.product?.price || 0)), 
+        (acc, item) => acc + (parseInt(item.qty || 1, 10) * parseFloat(item.variant?.price || item.product?.price || 0)),
         0
       );
 
@@ -498,7 +498,7 @@ router.get('/products/:id', async (req, res) => {
 
 router.post('/products', async (req, res) => {
   const { name, slug, short_description, description, category, image_url, images, custom_attributes, vendor_id, variants, gender, price, mrp, stock, brand, sku, weight, length, width, height } = req.body;
-  
+
   try {
     let attrs = custom_attributes || {};
     if (typeof attrs === 'string') {
@@ -922,7 +922,7 @@ router.put('/vendor-order-payout/:id', async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Payout not found' });
     }
-    
+
     const payout = payoutRes.rows[0];
     if (payout.status === 'completed' || payout.status === 'paid') {
       await client.query('ROLLBACK');
@@ -936,8 +936,8 @@ router.put('/vendor-order-payout/:id', async (req, res) => {
 
     if (currentBalance < payoutAmt) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ 
-        error: `Cannot pay individual order: Vendor wallet balance (₹${currentBalance}) is less than payout amount (₹${payoutAmt}). Order may already have been settled in a bulk payout.` 
+      return res.status(400).json({
+        error: `Cannot pay individual order: Vendor wallet balance (₹${currentBalance}) is less than payout amount (₹${payoutAmt}). Order may already have been settled in a bulk payout.`
       });
     }
 
@@ -1242,12 +1242,89 @@ router.get('/product-requests', async (req, res) => {
 // PUT /api/admin/product-requests/:id/approve
 router.put('/product-requests/:id/approve', async (req, res) => {
   try {
+    const { name, description, search_details, seo_keywords } = req.body || {};
+    const existingRes = await pool.query('SELECT * FROM products WHERE id = $1', [req.params.id]);
+    if (existingRes.rows.length === 0) return res.status(404).json({ error: 'Product not found' });
+
+    const existing = existingRes.rows[0];
+    let attrs = existing.custom_attributes || {};
+    if (typeof attrs === 'string') {
+      try { attrs = JSON.parse(attrs); } catch { attrs = {}; }
+    }
+    if (search_details !== undefined) attrs.meta_description = search_details;
+    if (seo_keywords !== undefined) attrs.seo_keywords = seo_keywords;
+
     const result = await pool.query(
-      `UPDATE products SET status = 'approved', is_active = true WHERE id = $1 RETURNING *`,
-      [req.params.id]
+      `UPDATE products
+       SET name = COALESCE($1, name),
+           description = COALESCE($2, description),
+           short_description = COALESCE($3, short_description),
+           custom_attributes = $4,
+           status = 'approved',
+           is_active = true
+       WHERE id = $5 RETURNING *`,
+      [
+        name && name.trim() ? name.trim() : null,
+        description !== undefined ? description : null,
+        search_details !== undefined ? search_details : null,
+        JSON.stringify(attrs),
+        req.params.id
+      ]
     );
-    if (result.rows.length === 0) return res.status(404).json({ error: 'Product not found' });
     res.json({ product: result.rows[0], message: 'Product approved and is now live.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- Manage Serviceable Areas (State -> District -> Town/Village) ---
+router.get('/areas', async (req, res) => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS serviceable_areas (
+        id SERIAL PRIMARY KEY,
+        state VARCHAR(120) NOT NULL,
+        district VARCHAR(120) NOT NULL,
+        town VARCHAR(160) NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+    const result = await pool.query('SELECT * FROM serviceable_areas ORDER BY state, district, town');
+    res.json({ areas: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/areas', async (req, res) => {
+  try {
+    const { state, district, town } = req.body || {};
+    if (!state || !district || !town) {
+      return res.status(400).json({ error: 'State, district, and town are required' });
+    }
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS serviceable_areas (
+        id SERIAL PRIMARY KEY,
+        state VARCHAR(120) NOT NULL,
+        district VARCHAR(120) NOT NULL,
+        town VARCHAR(160) NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+    const result = await pool.query(
+      'INSERT INTO serviceable_areas (state, district, town) VALUES ($1, $2, $3) RETURNING *',
+      [state.trim(), district.trim(), town.trim()]
+    );
+    res.json({ area: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/areas/:id', async (req, res) => {
+  try {
+    await pool.query('DELETE FROM serviceable_areas WHERE id = $1', [req.params.id]);
+    res.json({ message: 'Area removed' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1289,7 +1366,7 @@ router.put('/vendor-tickets/:id/status', async (req, res) => {
       'UPDATE vendor_support_tickets SET status = $1 WHERE id = $2 RETURNING *',
       [status, req.params.id]
     );
-    
+
     if (result.rows.length > 0 && status === 'closed') {
       try {
         const emailService = require('../services/emailService');
@@ -1302,9 +1379,9 @@ router.put('/vendor-tickets/:id/status', async (req, res) => {
             text: 'Your support ticket has been marked as closed. Thank you!\n\nTicket ID: ' + req.params.id
           });
         }
-      } catch(e) { console.log('Email send failed', e.message); }
+      } catch (e) { console.log('Email send failed', e.message); }
     }
-    
+
     res.json(result.rows[0]);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1333,7 +1410,7 @@ router.post('/test-email', async (req, res) => {
   try {
     const emailService = require('../services/emailService');
     const { testRecipient } = req.body || {};
-    
+
     // First, verify SMTP handshake
     const verifyResult = await emailService.verifySmtpConnection();
     if (!verifyResult.success) {
@@ -1440,13 +1517,13 @@ router.put('/payouts/:id/status', async (req, res) => {
 
   try {
     await pool.query('BEGIN');
-    
+
     const payoutRes = await pool.query('SELECT * FROM payout_requests WHERE payout_id = $1 FOR UPDATE', [id]);
     if (!payoutRes.rows.length) {
       await pool.query('ROLLBACK');
       return res.status(404).json({ error: 'Payout not found' });
     }
-    
+
     const payout = payoutRes.rows[0];
     if (payout.status !== 'pending') {
       await pool.query('ROLLBACK');
@@ -1559,17 +1636,17 @@ router.get('/referrals', async (req, res) => {
       // Earnings calculation:
       let totalEarned = 0;
       if (ref.account_type === 'vendor') {
-        const vendorCredits = allVendorTxns.rows.filter(t => 
-          t.vendor_id === ref.id && 
-          t.type === 'credit' && 
+        const vendorCredits = allVendorTxns.rows.filter(t =>
+          t.vendor_id === ref.id &&
+          t.type === 'credit' &&
           (t.order_number === 'REFERRAL' || (t.description || '').toLowerCase().includes('referral')) &&
           matchesDate(t.created_at)
         );
         totalEarned = vendorCredits.reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
       } else {
-        const userCredits = allUserTxns.rows.filter(t => 
-          t.user_id === ref.id && 
-          t.type === 'credit' && 
+        const userCredits = allUserTxns.rows.filter(t =>
+          t.user_id === ref.id &&
+          t.type === 'credit' &&
           (t.description || '').toLowerCase().includes('referral') &&
           matchesDate(t.created_at)
         );
@@ -1577,7 +1654,7 @@ router.get('/referrals', async (req, res) => {
       }
 
       // Payouts calculation (credited to bank)
-      const paidPayouts = allPayouts.rows.filter(p => 
+      const paidPayouts = allPayouts.rows.filter(p =>
         (ref.account_type === 'vendor' ? p.vendor_id === ref.id : p.user_id === ref.id) &&
         p.status === 'paid' &&
         matchesDate(p.created_at)

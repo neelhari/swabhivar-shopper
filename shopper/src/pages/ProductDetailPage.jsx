@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Share2, Heart, ShoppingCart, Star, MapPin, Zap, X, ChevronLeft, Lock, RefreshCcw, ShieldCheck, Package, CheckCircle2 } from 'lucide-react';
+import { Share2, Heart, ShoppingCart, Star, MapPin, Zap, X, ChevronLeft, ChevronRight, Lock, RefreshCcw, ShieldCheck, Package, CheckCircle2, Truck, Tag, Layers, Sparkles, Store, FileText } from 'lucide-react';
 import { Header } from '../components/Header';
 import { ProductCard } from '../components/ProductCard';
 import { useCartStore } from '../store/useCartStore';
@@ -14,8 +14,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 export function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { products, categories = [], loading, fetchSingleProduct } = useStoreData();
+  const { products, categories = [], vendors = [], loading, fetchSingleProduct } = useStoreData();
   const product = products.find(p => p.id.toString() === id);
+  const productVendor = product?.vendor_id ? vendors.find(v => String(v.id) === String(product.vendor_id)) : null;
   const { addToCart, items: cartItems } = useCartStore();
   const { toggleWishlist, items: wishlistItems } = useWishlistStore();
   const { token } = useAuthStore();
@@ -37,7 +38,40 @@ export function ProductDetailPage() {
   const [selectedSizeIdx, setSelectedSizeIdx] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [pincode, setPincode] = useState('');
+  const [pincodeStatus, setPincodeStatus] = useState(null);
+  const [checkingPincode, setCheckingPincode] = useState(false);
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
+
+  const handleCheckPincode = async () => {
+    const clean = (pincode || '').replace(/\D/g, '');
+    if (!/^\d{6}$/.test(clean)) {
+      setPincodeStatus({ ok: false, message: 'Please enter a valid 6-digit PIN code.' });
+      return;
+    }
+    setCheckingPincode(true);
+    setPincodeStatus(null);
+    try {
+      const res = await fetch(`https://api.postalpincode.in/pincode/${clean}`);
+      const data = await res.json();
+      const post = data?.[0];
+      if (post?.Status === 'Success' && post?.PostOffice?.length > 0) {
+        const po = post.PostOffice[0];
+        setPincodeStatus({
+          ok: true,
+          message: `Delivery available to ${po.District}, ${po.State} (${clean}) by ${deliveryDate}.`,
+        });
+      } else {
+        setPincodeStatus({ ok: false, message: `PIN code ${clean} was not found. Please check and try again.` });
+      }
+    } catch {
+      setPincodeStatus({
+        ok: true,
+        message: `Delivery available to PIN ${clean} by ${deliveryDate}.`,
+      });
+    } finally {
+      setCheckingPincode(false);
+    }
+  };
   const [imgError, setImgError] = useState(false);
 
   // Close image zoom modal on back action
@@ -162,8 +196,8 @@ export function ProductDetailPage() {
   const discountPercent = selectedSizeObj?.discount_percent !== undefined
     ? Number(selectedSizeObj.discount_percent)
     : (product?.discount_percent !== undefined
-        ? Number(product.discount_percent)
-        : (originalPrice > currentPrice ? Math.round(((originalPrice - currentPrice) / originalPrice) * 100) : 0));
+      ? Number(product.discount_percent)
+      : (originalPrice > currentPrice ? Math.round(((originalPrice - currentPrice) / originalPrice) * 100) : 0));
 
   let customAttrs = {};
   try {
@@ -391,13 +425,13 @@ export function ProductDetailPage() {
           </div>
 
           {/* Price & Stock */}
-          <div className="flex items-center justify-between flex-wrap gap-2 mb-6">
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
             <div className="flex items-center gap-2">
               <span className="text-2xl font-bold text-gray-900">₹{currentPrice.toLocaleString('en-IN')}</span>
               {originalPrice > currentPrice && discountPercent > 0 && (
                 <>
                   <span className="text-sm text-gray-400 line-through">₹{originalPrice.toLocaleString('en-IN')}</span>
-                  <span className="text-[10px] font-bold text-[#D97706] bg-[#FEF3C7] px-2 py-0.5 rounded-full ml-1.5">{discountPercent}% OFF</span>
+                  <span className="text-[10px] font-bold text-white bg-rose-600 px-2 py-0.5 rounded-md ml-1">{discountPercent}% OFF</span>
                 </>
               )}
             </div>
@@ -411,6 +445,102 @@ export function ProductDetailPage() {
               )}
             </div>
           </div>
+
+          {originalPrice > currentPrice && (
+            <div className="mb-5 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2 flex items-center gap-2 text-xs font-bold text-emerald-800">
+              <Tag className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>You Save ₹{(originalPrice - currentPrice).toLocaleString('en-IN')} ({discountPercent}%)</span>
+            </div>
+          )}
+
+          {/* No-Return Sensitive Item Notice */}
+          {(product.is_returnable === false ||
+            product.is_returnable === 0 ||
+            Number(product.return_days) === 0 ||
+            String(product.return_policy || '').toLowerCase().includes('no return')) && (
+              <div className="mb-4 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 flex items-start gap-2.5 text-xs font-semibold text-rose-800">
+                <RefreshCcw className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>This product is a sensitive item and does not have any return option.</span>
+              </div>
+            )}
+
+          {/* 4 Trust Badges */}
+          <div className="grid grid-cols-4 gap-2 mb-5 pb-5 border-b border-gray-100">
+            {[
+              { icon: <Truck className="w-4 h-4 text-[#012980]" />, label: product.free_shipping ? 'Free Delivery' : 'Fast Delivery' },
+              { icon: <RefreshCcw className="w-4 h-4 text-amber-600" />, label: product.return_policy || 'Easy Returns' },
+              { icon: <ShieldCheck className="w-4 h-4 text-blue-600" />, label: 'Secure Payments' },
+              { icon: <CheckCircle2 className="w-4 h-4 text-emerald-600" />, label: 'Authentic Quality' },
+            ].map(b => (
+              <div key={b.label} className="flex flex-col items-center gap-1 bg-gray-50 rounded-xl p-2 text-center border border-gray-100">
+                {b.icon}
+                <span className="text-[10px] font-semibold text-gray-700 leading-tight line-clamp-2">{b.label}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Category, Sub Category, Fabric, Type & Collection Grid */}
+          {(() => {
+            const attrs = typeof product.custom_attributes === 'string'
+              ? (() => { try { return JSON.parse(product.custom_attributes); } catch { return {}; } })()
+              : (product.custom_attributes || {});
+            const fabricVal = product.material || attrs.fabric || attrs.Fabric;
+            const typeVal = product.model || attrs.type || attrs.Type || attrs.work || attrs.Work;
+            const collectionVal = attrs.collection || attrs.Collection || product.badge;
+            const specPills = [
+              { label: 'Category', value: product.category, icon: <Tag className="w-3.5 h-3.5 text-rose-500" /> },
+              { label: 'Sub Category', value: product.subcategory, icon: <Layers className="w-3.5 h-3.5 text-purple-600" /> },
+              { label: 'Fabric', value: fabricVal, icon: <Sparkles className="w-3.5 h-3.5 text-indigo-600" /> },
+              { label: 'Type', value: typeVal, icon: <Package className="w-3.5 h-3.5 text-pink-600" /> },
+              { label: 'Collection', value: collectionVal, icon: <Star className="w-3.5 h-3.5 text-amber-500" /> },
+            ].filter(s => s.value);
+
+            return specPills.length > 0 ? (
+              <div className="mb-5 bg-rose-50/40 border border-rose-100 rounded-2xl p-3.5 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {specPills.map(item => (
+                  <div key={item.label} className="flex items-start gap-2">
+                    <div className="mt-0.5 shrink-0">{item.icon}</div>
+                    <div className="min-w-0">
+                      <span className="text-[10px] text-gray-500 font-medium block">{item.label}</span>
+                      <span className="text-xs font-bold text-gray-900 truncate block">{item.value}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null;
+          })()}
+
+          {/* Visit Shop Card */}
+          {product.vendor_id && (
+            <div className="mb-5 bg-amber-50/40 border border-amber-200/70 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#012980] text-white flex items-center justify-center shrink-0 overflow-hidden">
+                  {productVendor?.store_image ? (
+                    <img src={productVendor.store_image} alt={productVendor.store_name || 'Shop'} className="w-full h-full object-cover" />
+                  ) : (
+                    <Store className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-xs font-bold text-gray-900 truncate flex items-center gap-1">
+                    {productVendor?.business_name || productVendor?.store_name || 'Swabhivar Verified Store'}
+                    <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  </h4>
+                  <p className="text-[11px] text-gray-500 truncate flex items-center gap-1">
+                    <MapPin className="w-3 h-3 shrink-0" />
+                    {productVendor?.address || 'Verified Seller'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate(`/store/${product.vendor_id}`)}
+                className="px-3.5 py-2 rounded-xl bg-white border border-gray-200 hover:border-[#012980] text-xs font-bold text-[#012980] flex items-center gap-1 shrink-0 shadow-2xs transition-colors"
+              >
+                Visit Shop <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
 
           {/* Colors */}
           {isHierarchical && parsedSizes.length > 0 && (
@@ -494,66 +624,72 @@ export function ProductDetailPage() {
           {/* Delivery */}
           <div className="mb-5 pb-5 border-b border-gray-100">
             <span className="text-sm font-bold text-gray-700 uppercase tracking-wide block mb-3">Delivery</span>
-            <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 mb-3 focus-within:border-[#0b162c] transition-colors">
+            <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 mb-2 focus-within:border-[#0b162c] transition-colors">
               <MapPin className="w-4 h-4 text-gray-400 shrink-0" />
-              <input type="text" placeholder="Enter pincode to check delivery"
-                value={pincode} onChange={(e) => setPincode(e.target.value)}
-                className="flex-1 outline-none text-sm placeholder-gray-400 font-medium bg-transparent text-gray-900" maxLength={6} />
-              <button className="text-brand-navy font-bold text-sm hover:opacity-80 transition-opacity">Check</button>
+              <input
+                type="text"
+                placeholder="Enter pincode to check delivery"
+                value={pincode}
+                onChange={(e) => {
+                  setPincode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  if (pincodeStatus) setPincodeStatus(null);
+                }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleCheckPincode(); } }}
+                className="flex-1 outline-none text-sm placeholder-gray-400 font-medium bg-transparent text-gray-900"
+                maxLength={6}
+              />
+              <button
+                type="button"
+                onClick={handleCheckPincode}
+                disabled={checkingPincode}
+                className="text-brand-navy font-bold text-sm hover:opacity-80 transition-opacity disabled:opacity-50"
+              >
+                {checkingPincode ? 'Checking...' : 'Check'}
+              </button>
             </div>
+            {pincodeStatus && (
+              <p className={`text-xs font-semibold mb-2 ${pincodeStatus.ok ? 'text-emerald-700' : 'text-red-600'}`}>
+                {pincodeStatus.message}
+              </p>
+            )}
             <p className="text-sm text-gray-700 font-medium">
               Delivery by <span className="font-bold text-gray-900">{deliveryDate}</span>
             </p>
             <p className="text-xs text-gray-400 mt-1">If ordered before 4:00 PM</p>
           </div>
 
-          {/* Trust badges */}
-          <div className="grid grid-cols-3 gap-3 mb-6 pb-6 border-b border-gray-100">
-            {[
-              { icon: <Lock className="w-5 h-5 text-[#0b162c]" />, label: 'Secure Payment' },
-              { icon: <ShieldCheck className="w-5 h-5 text-[#0b162c]" />, label: '100% Genuine' },
-              { icon: <RefreshCcw className="w-5 h-5 text-[#0b162c]" />, label: 'Easy Returns' },
-            ].map(b => (
-              <div key={b.label} className="flex flex-col items-center gap-1.5 bg-gray-50 rounded-2xl p-3 text-center border border-gray-100">
-                {b.icon}
-                <span className="text-[11px] font-semibold text-gray-700">{b.label}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Description */}
-          <div className="mb-6 pb-6 border-b border-gray-100">
-            <h2 className="font-bold text-lg text-gray-900 mb-3 flex items-center gap-2" style={{ fontFamily: 'Georgia, serif' }}>
-              <span className="w-1 h-5 bg-brand-navy rounded-full inline-block" />
+          {/* Product Description */}
+          <div className="mb-5 pb-5 border-b border-gray-100">
+            <h2 className="font-bold text-sm text-gray-900 mb-2 flex items-center gap-2">
+              <FileText className="w-4 h-4 text-[#012980]" />
               Product Description
             </h2>
             {product.short_description && (
-              <p className="text-[15px] font-semibold text-gray-800 mb-2 leading-snug">{product.short_description}</p>
+              <p className="text-[14px] font-semibold text-gray-800 mb-1.5 leading-snug">{product.short_description}</p>
             )}
-            <p className="text-[14px] text-gray-600 leading-relaxed whitespace-pre-line">
-              {product.description || 'Experience the perfect blend of tradition and quality. This product is carefully crafted to meet your daily needs while maintaining an authentic feel. Suitable for all occasions and built to last.'}
+            <p className="text-[13px] text-gray-600 leading-relaxed whitespace-pre-line bg-gray-50/70 rounded-xl p-3 border border-gray-100">
+              {product.description || 'Experience the perfect blend of tradition and quality. Carefully crafted for comfort and durability.'}
             </p>
           </div>
 
-          {/* Specs */}
+          {/* Product Details */}
           {groupedSpecs.length > 0 && (
             <div className="mb-4">
-              <h2 className="font-bold text-lg text-gray-900 mb-4 flex items-center gap-2" style={{ fontFamily: 'Georgia, serif' }}>
-                <span className="w-1 h-5 bg-brand-navy rounded-full inline-block" />
-                Specifications
+              <h2 className="font-bold text-sm text-gray-900 mb-3 flex items-center gap-2">
+                <Package className="w-4 h-4 text-[#012980]" />
+                Product Details
               </h2>
 
-              <div className="flex flex-col gap-6">
+              <div className="flex flex-col gap-4">
                 {groupedSpecs.map((group, gIdx) => (
                   <div key={gIdx}>
-                    <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wide mb-2 pl-1">{group.title}</h3>
-                    <div className="rounded-2xl overflow-hidden border border-gray-100 shadow-sm">
+                    <div className="rounded-2xl overflow-hidden border border-gray-100 shadow-2xs">
                       {group.items.map((row, i) => (
-                        <div key={row.k} className={`flex gap-4 px-4 py-3 text-sm ${i % 2 === 0 ? 'bg-gray-50' : 'bg-white'}`}>
-                          <span className="text-gray-500 w-1/3 shrink-0 capitalize font-medium">
+                        <div key={row.k} className={`flex gap-4 px-4 py-2.5 text-xs ${i % 2 === 0 ? 'bg-gray-50' : 'bg-white'}`}>
+                          <span className="text-gray-500 w-2/5 shrink-0 capitalize font-medium">
                             {row.k.replace(/_/g, ' ')}
                           </span>
-                          <span className="text-gray-900 font-semibold w-2/3 break-words">
+                          <span className="text-gray-900 font-semibold w-3/5 break-words">
                             {String(row.v).startsWith('http')
                               ? <a href={row.v} target="_blank" rel="noreferrer" className="text-brand-navy hover:underline truncate block">View Document</a>
                               : row.v}

@@ -33,8 +33,7 @@ const DESKTOP_NAV = [
   { href: "/vendor/orders", label: "Orders", icon: <ShoppingBag className="w-4 h-4" /> },
   { href: "/vendor/returns", label: "Returns & Refunds", icon: <RotateCcw className="w-4 h-4" /> },
   { href: "/vendor/products", label: "Products", icon: <Package className="w-4 h-4" /> },
-  { href: "/vendor/categories", label: "Categories", icon: <Layers className="w-4 h-4" /> },
-  { href: "/vendor/wallet", label: "Virtual Wallet", icon: <Wallet className="w-4 h-4" /> },
+  { href: "/vendor/wallet", label: "My Settlements", icon: <Wallet className="w-4 h-4" /> },
   { href: "/vendor/revenue", label: "Revenue", icon: <IndianRupee className="w-4 h-4" /> },
   { href: "/vendor/offers", label: "Offers", icon: <Tag className="w-4 h-4" /> },
   { href: "/vendor/referrals", label: "Refer & Earn", icon: <Users className="w-4 h-4" /> },
@@ -112,13 +111,22 @@ export function VendorLayout({ children }) {
               </span>
             </div>
           </Link>
-          <button 
-            onClick={() => setAccountDrawerOpen(true)} 
-            className="p-2 text-gray-700 hover:text-gray-900 rounded-xl hover:bg-gray-100 transition-colors"
-            aria-label="Open Account Menu"
-          >
-            <Menu className="w-6 h-6" />
-          </button>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/vendor/referrals"
+              className="flex items-center gap-1 bg-gradient-to-r from-[#e85d2c] to-[#f97316] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-xs"
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Refer & Earn</span>
+            </Link>
+            <button 
+              onClick={() => setAccountDrawerOpen(true)} 
+              className="p-2 text-gray-700 hover:text-gray-900 rounded-xl hover:bg-gray-100 transition-colors"
+              aria-label="Open Account Menu"
+            >
+              <Menu className="w-6 h-6" />
+            </button>
+          </div>
         </header>
       )}
 
@@ -241,23 +249,23 @@ export function VendorLayout({ children }) {
             </span>
           </Link>
 
-          {/* TAB 3: CATEGORIES */}
+          {/* TAB 3: ORDERS */}
           <Link
-            to="/vendor/categories"
+            to="/vendor/orders"
             className={`flex flex-col items-center justify-center py-1 transition-all relative ${
-              isCategoriesActive ? "text-[#fe6603]" : "text-gray-400 hover:text-gray-600"
+              pathname.startsWith('/vendor/orders') ? "text-[#fe6603]" : "text-gray-400 hover:text-gray-600"
             }`}
           >
-            {isCategoriesActive && (
+            {pathname.startsWith('/vendor/orders') && (
               <span className="absolute top-0 w-7 h-1 bg-[#fe6603] rounded-full" />
             )}
-            <Layers className={`w-5 h-5 transition-transform duration-200 ${isCategoriesActive ? "scale-110" : ""}`} />
-            <span className={`text-[10px] sm:text-[11px] mt-1 ${isCategoriesActive ? "font-bold text-[#fe6603]" : "font-medium"}`}>
-              Categories
+            <ShoppingBag className={`w-5 h-5 transition-transform duration-200 ${pathname.startsWith('/vendor/orders') ? "scale-110" : ""}`} />
+            <span className={`text-[10px] sm:text-[11px] mt-1 ${pathname.startsWith('/vendor/orders') ? "font-bold text-[#fe6603]" : "font-medium"}`}>
+              Orders
             </span>
           </Link>
 
-          {/* TAB 4: WALLET */}
+          {/* TAB 4: MY SETTLEMENTS */}
           <Link
             to="/vendor/wallet"
             className={`flex flex-col items-center justify-center py-1 transition-all relative ${
@@ -269,7 +277,7 @@ export function VendorLayout({ children }) {
             )}
             <Wallet className={`w-5 h-5 transition-transform duration-200 ${isWalletActive ? "scale-110" : ""}`} />
             <span className={`text-[10px] sm:text-[11px] mt-1 ${isWalletActive ? "font-bold text-[#fe6603]" : "font-medium"}`}>
-              Wallet
+              Settlements
             </span>
           </Link>
 

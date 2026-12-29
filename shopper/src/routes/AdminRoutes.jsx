@@ -25,6 +25,7 @@ import { AdminProductRequestsPage } from '../pages/admin/AdminProductRequestsPag
 import { AdminReferralPayoutsPage } from '../pages/admin/AdminReferralPayoutsPage';
 import { AdminReturnsPage } from '../pages/admin/AdminReturnsPage';
 import { AdminSettingsPage } from '../pages/admin/AdminSettingsPage';
+import { AdminAreasPage } from '../pages/admin/AdminAreasPage';
 
 import { SupportLayout } from '../components/support/SupportLayout';
 import { SupportLoginPage } from '../pages/support/SupportLoginPage';
@@ -64,6 +65,7 @@ export function AdminSection() {
         <Route path="product-requests" element={<AdminProductRequestsPage />} />
         <Route path="payouts" element={<AdminReferralPayoutsPage />} />
         <Route path="returns" element={<AdminReturnsPage />} />
+        <Route path="areas" element={<AdminAreasPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
       </Routes>
     </AdminLayout>

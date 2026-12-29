@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Store, MoreVertical, ShieldOff } from 'lucide-react';
+import { Search, Store, MoreVertical, ShieldOff, MessageCircle, MapPin } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
@@ -8,6 +8,7 @@ export function AdminVendorProfilesPage() {
   const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
 
   const fetchVendors = async () => {
     try {
@@ -57,6 +58,9 @@ export function AdminVendorProfilesPage() {
   };
 
   const filteredVendors = vendors.filter(v => {
+    const loc = locationFilter.trim().toLowerCase();
+    const locText = `${v.pickup_state || ''} ${v.pickup_city || ''} ${v.address || ''}`.toLowerCase();
+    if (loc && !locText.includes(loc)) return false;
     if (!searchTerm) return true;
     const term = searchTerm.toLowerCase();
     return (
@@ -69,19 +73,33 @@ export function AdminVendorProfilesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Vendor Profiles</h1>
-        <p className="text-gray-500 mt-1">Manage approved vendor accounts and details.</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Vendor Profiles</h1>
+          <p className="text-gray-500 mt-1 text-sm">
+            {vendors.length} total vendors {locationFilter ? `• ${filteredVendors.length} matching "${locationFilter}"` : ''}
+          </p>
+        </div>
       </div>
 
-      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
-        <div className="relative flex-1">
+      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
           <input
             type="text"
             placeholder="Search vendors by store, name, or email..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#012980]"
+          />
+        </div>
+        <div className="relative">
+          <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Filter by State, District, or Town..."
+            value={locationFilter}
+            onChange={(e) => setLocationFilter(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#012980]"
           />
         </div>
@@ -134,21 +152,33 @@ export function AdminVendorProfilesPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      {vendor.status === 'approved' ? (
-                        <button
-                          onClick={() => handleUpdateStatus(vendor.id, 'suspended')}
-                          className="text-red-500 hover:text-red-700 font-medium text-sm inline-flex items-center gap-1"
-                        >
-                          <ShieldOff className="w-4 h-4" /> Suspend
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => handleUpdateStatus(vendor.id, 'approved')}
-                          className="text-green-500 hover:text-green-700 font-medium text-sm inline-flex items-center gap-1"
-                        >
-                           Re-Approve
-                        </button>
-                      )}
+                      <div className="inline-flex items-center gap-2">
+                        {vendor.phone && (
+                          <a
+                            href={`https://wa.me/91${String(vendor.phone).replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(`Hi ${vendor.store_name || vendor.name}, greeting from SWABHIVAR Admin!`)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                          </a>
+                        )}
+                        {vendor.status === 'approved' ? (
+                          <button
+                            onClick={() => handleUpdateStatus(vendor.id, 'suspended')}
+                            className="text-red-500 hover:text-red-700 font-medium text-sm inline-flex items-center gap-1"
+                          >
+                            <ShieldOff className="w-4 h-4" /> Suspend
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => handleUpdateStatus(vendor.id, 'approved')}
+                            className="text-green-500 hover:text-green-700 font-medium text-sm inline-flex items-center gap-1"
+                          >
+                             Re-Approve
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))

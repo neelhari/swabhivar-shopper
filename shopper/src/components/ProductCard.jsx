@@ -173,10 +173,13 @@ export const ProductCard = React.memo(function ProductCard({ product, layout = '
             <span className="text-[10px] text-gray-400 ml-1">(1,256)</span>
           </div>
           <div className="flex items-center justify-between mt-auto">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-base font-bold text-brand-navy">₹{displayPrice?.toLocaleString('en-IN')}</span>
               {hasDiscount && (
-                <span className="text-xs text-gray-400 line-through">₹{displayMrp?.toLocaleString('en-IN')}</span>
+                <>
+                  <span className="text-xs text-gray-400 line-through">₹{displayMrp?.toLocaleString('en-IN')}</span>
+                  <span className="text-[10px] font-extrabold text-green-700 bg-green-50 border border-green-200 px-1.5 py-0.5 rounded-md">{discountPercent}% OFF</span>
+                </>
               )}
             </div>
             <button onClick={isAdded ? (e) => { e.preventDefault(); e.stopPropagation(); navigate('/cart'); } : handleAddToCart}
@@ -201,13 +204,6 @@ export const ProductCard = React.memo(function ProductCard({ product, layout = '
   return (
     <div onClick={handleCardClick}
       className="group flex flex-col rounded-[1.5rem] md:rounded-[2rem] overflow-hidden cursor-pointer transition-all duration-300 hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] h-full relative bg-white border border-gray-100 pb-3">
-
-      {/* Discount badge */}
-      {hasDiscount && (
-        <div className="absolute top-3 left-3 bg-brand-navy text-white text-[10px] md:text-xs font-bold px-2.5 py-1 rounded-full z-20 shadow-sm tracking-wide">
-          {discountPercent}% OFF
-        </div>
-      )}
 
       {/* Wishlist */}
       <div className="absolute top-3 right-3 z-20">
@@ -237,10 +233,13 @@ export const ProductCard = React.memo(function ProductCard({ product, layout = '
           {product.name}
         </h3>
 
-        <div className="flex items-end gap-2 mb-2">
+        <div className="flex items-center flex-wrap gap-1.5 mb-2">
           <span className="text-lg md:text-xl font-extrabold text-gray-900">₹{displayPrice?.toLocaleString('en-IN')}</span>
           {hasDiscount && (
-            <span className="text-xs md:text-sm text-gray-400 line-through mb-0.5">₹{displayMrp?.toLocaleString('en-IN')}</span>
+            <>
+              <span className="text-xs md:text-sm text-gray-400 line-through">₹{displayMrp?.toLocaleString('en-IN')}</span>
+              <span className="text-[10px] md:text-xs font-extrabold text-green-700 bg-green-50 border border-green-200 px-1.5 py-0.5 rounded-md">{discountPercent}% OFF</span>
+            </>
           )}
         </div>
 

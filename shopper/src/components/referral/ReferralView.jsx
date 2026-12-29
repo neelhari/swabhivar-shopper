@@ -22,6 +22,9 @@ export function ReferralView({ mode = 'auto' }) {
   const [loading, setLoading] = useState(true);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [activeRole, setActiveRole] = useState('customer');
+  const [qrTarget, setQrTarget] = useState('customer');
+  const [redeemAmount, setRedeemAmount] = useState('');
+  const [redeeming, setRedeeming] = useState(false);
 
   useEffect(() => {
     const vendorToken = localStorage.getItem('vendor_token');
@@ -124,6 +127,36 @@ export function ReferralView({ mode = 'auto' }) {
   };
 
   const referralCode = profile?.referral_code || customerAuth.user?.referral_code || '';
+  const referralLink = referralCode
+    ? `https://swabhivar.com/${qrTarget === 'vendor' ? 'vendor-signup' : 'signup'}?ref=${encodeURIComponent(referralCode)}`
+    : '';
+  const qrImageUrl = referralLink
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(referralLink)}`
+    : '';
+
+  const handleRedeemReferral = async () => {
+    const amt = parseFloat(redeemAmount || metrics.total_referral_earnings || 0);
+    if (!amt || amt <= 0) {
+      toast.error('Enter a valid referral amount to redeem');
+      return;
+    }
+    setRedeeming(true);
+    try {
+      const token = localStorage.getItem('vendor_token');
+      const res = await api.post(
+        '/vendor/referrals/payout-request',
+        { amount: amt },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      toast.success(res.data?.message || 'Referral payout request submitted to Admin Referral Payouts!');
+      setRedeemAmount('');
+      fetchVendorReferralData();
+    } catch (err) {
+      toast.error(err?.response?.data?.error || 'Could not submit referral payout request');
+    } finally {
+      setRedeeming(false);
+    }
+  };
 
   const copyCodeOnly = () => {
     if (referralCode) {
@@ -220,6 +253,82 @@ export function ReferralView({ mode = 'auto' }) {
         </div>
       </div>
 
+      {/* Referral QR Code & Vendor Referral Wallet Redeem */}
+      {referralCode && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* QR Code Card */}
+          <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex flex-col sm:flex-row items-center gap-5">
+            <div className="w-36 h-36 rounded-2xl border border-gray-200 p-2 bg-white shrink-0 flex items-center justify-center">
+              <img src={qrImageUrl} alt="Referral QR Code" className="w-full h-full object-contain" />
+            </div>
+            <div className="flex-1 text-center sm:text-left min-w-0">
+              <h3 className="font-extrabold text-gray-900 text-base">Referral QR Code</h3>
+              <p className="text-xs text-gray-500 mt-1">
+                Scan to sign up with your referral code automatically applied.
+              </p>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-3">
+                <button
+                  type="button"
+                  onClick={() => setQrTarget('customer')}
+                  className={`px-3 py-1 rounded-full text-xs font-bold border ${qrTarget === 'customer' ? 'bg-[#012980] text-white border-[#012980]' : 'bg-gray-50 text-gray-700 border-gray-200'}`}
+                >
+                  Customer Link
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQrTarget('vendor')}
+                  className={`px-3 py-1 rounded-full text-xs font-bold border ${qrTarget === 'vendor' ? 'bg-[#f97316] text-white border-[#f97316]' : 'bg-gray-50 text-gray-700 border-gray-200'}`}
+                >
+                  Vendor Link
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { navigator.clipboard.writeText(referralLink); toast.success('Referral link copied!'); }}
+                  className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#012980] border border-blue-200"
+                >
+                  Copy Link
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Separate Vendor Referral Wallet (Redeem to Bank -> Admin Referral Payouts) */}
+          {activeRole === 'vendor' && (
+            <div className="bg-white p-5 rounded-2xl border border-orange-200/80 shadow-sm flex flex-col justify-between gap-3">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-extrabold text-gray-900 text-base">Referral Wallet (Separate)</h3>
+                  <span className="text-[10px] font-bold uppercase tracking-wider bg-orange-50 text-[#e85d2c] border border-orange-200 px-2.5 py-0.5 rounded-full">
+                    Not Mixed With Settlements
+                  </span>
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  Redeem referral earnings to your bank account. Requests go to Admin Referral Payouts (never auto-transferred).
+                </p>
+              </div>
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="number"
+                  min="1"
+                  placeholder={`Available: ₹${metrics.total_referral_earnings || 0}`}
+                  value={redeemAmount}
+                  onChange={(e) => setRedeemAmount(e.target.value)}
+                  className="flex-1 px-3 py-2 text-sm font-bold border border-gray-200 rounded-xl focus:outline-none focus:border-[#012980]"
+                />
+                <button
+                  type="button"
+                  onClick={handleRedeemReferral}
+                  disabled={redeeming || (metrics.total_referral_earnings || 0) <= 0}
+                  className="px-4 py-2 bg-[#036e26] hover:bg-[#025a1f] text-white text-xs font-bold rounded-xl transition disabled:opacity-50 shrink-0"
+                >
+                  {redeeming ? 'Submitting...' : 'Redeem to Bank'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* 4 COMPACT STATISTIC CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 sm:gap-4">
         {/* 1. Total Vendors */}
@@ -273,7 +382,7 @@ export function ReferralView({ mode = 'auto' }) {
         <div className="px-6 py-4.5 border-b border-gray-100 flex items-center justify-between bg-white">
           <div className="flex items-center gap-2.5">
             <Users className="w-5 h-5 text-gray-700" />
-            <h3 className="text-lg font-bold text-gray-900">Referred Users</h3>
+            <h3 className="text-lg font-bold text-gray-900">Referral Earnings History</h3>
           </div>
           <span className="text-xs font-semibold px-2.5 py-0.5 bg-gray-100 text-gray-600 rounded-full">
             {history.length} total
@@ -294,14 +403,11 @@ export function ReferralView({ mode = 'auto' }) {
           <div className="divide-y divide-gray-100">
             {history.map((item, idx) => {
               const isVendor = item.referral_type === 'vendor';
-              const displayName = isVendor
-                ? (item.store_name ? `${item.store_name} (${item.name || 'Vendor'})` : (item.name || 'Vendor'))
-                : (item.name || 'Customer');
-
-              const subtext = [item.email, item.phone].filter(Boolean).join(' • ');
               const dateStr = item.registration_date 
                 ? new Date(item.registration_date).toLocaleDateString('en-GB') 
                 : (item.created_at ? new Date(item.created_at).toLocaleDateString('en-GB') : '');
+              const earnedAmt = parseFloat(item.commission_amount ?? item.amount ?? item.reward_amount ?? 0);
+              const isCancelled = String(item.referral_status || item.status || '').toLowerCase().includes('cancel');
 
               return (
                 <div key={item.id || idx} className="p-4 sm:px-6 sm:py-4 flex items-center justify-between hover:bg-gray-50/60 transition-colors">
@@ -315,22 +421,32 @@ export function ReferralView({ mode = 'auto' }) {
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="font-bold text-gray-900 text-sm truncate">{displayName}</h4>
                         <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
                           isVendor 
                             ? 'bg-orange-100 text-orange-700' 
                             : 'bg-blue-100 text-blue-700'
                         }`}>
-                          {isVendor ? 'VENDOR' : 'CUSTOMER'}
+                          {isVendor ? 'VENDOR REFERRAL' : 'CUSTOMER REFERRAL'}
+                        </span>
+                        <span className="text-sm font-extrabold text-gray-900">
+                          {isCancelled ? '₹0' : `₹${earnedAmt.toLocaleString('en-IN')}`}
                         </span>
                       </div>
-                      {subtext && <p className="text-xs text-gray-500 mt-0.5 truncate">{subtext}</p>}
+                      {item.cancellation_reason && (
+                        <p className="text-xs text-red-600 font-medium mt-0.5">
+                          Reason: {item.cancellation_reason}
+                        </p>
+                      )}
                     </div>
                   </div>
 
                   <div className="text-right shrink-0 pl-3">
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                      {item.referral_status || 'Active'}
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                      isCancelled
+                        ? 'bg-red-50 text-red-700 border-red-200'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    }`}>
+                      {item.referral_status || item.status || 'Active'}
                     </span>
                     {dateStr && <p className="text-[11px] text-gray-400 mt-1">{dateStr}</p>}
                   </div>

@@ -55,6 +55,13 @@ try {
   console.warn('Push notification service initialization warning:', pushInitErr.message);
 }
 
+// Initialize 24-hour auto-cancel scheduler for un-responded orders
+try {
+  require('./services/orderAutoCancelService').startOrderAutoCancelScheduler();
+} catch (autoCancelErr) {
+  console.warn('Auto-cancel scheduler initialization warning:', autoCancelErr.message);
+}
+
 app.use((req, res) => res.status(404).json({ error: 'API route not found' }));
 
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));

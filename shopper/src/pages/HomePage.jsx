@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'react-toastify';
-import { Search, ShieldCheck, Truck, Award, Headset, ChevronRight, Store, MapPin, RefreshCw, WifiOff, Smartphone, Copy, X } from 'lucide-react';
+import { Search, ShieldCheck, Truck, Award, Headset, ChevronRight, Store, MapPin, Smartphone, Copy, X, Gift, Wallet, Sparkles, ArrowRight } from 'lucide-react';
 import { Header } from '../components/Header';
 import { ProductCard } from '../components/ProductCard';
 import { AdBanner } from '../components/AdBanner';
@@ -13,6 +13,7 @@ import { useGSAP } from '@gsap/react';
 
 import imgHeroBanner from '../assets/hero_banner.png';
 import imgHeroBannerPremium from '../assets/hero_banner_premium.jpg';
+import imgOfferBanner from '../assets/offer_banner_first_order.png';
 import imgAarti from '../assets/story_aarti.png';
 
 export function HomePage() {
@@ -20,8 +21,10 @@ export function HomePage() {
   const navigate = useNavigate();
   const { products, categories, vendors, loading, error, fetchData } = useStoreData();
   const [banners, setBanners] = React.useState([]);
+  const [offerBanners, setOfferBanners] = React.useState([]);
   const [collectionBanners, setCollectionBanners] = React.useState([]);
   const [bestsellerAds, setBestsellerAds] = React.useState([]);
+  const [selectedGender, setSelectedGender] = useState('Women');
 
   const [productQuery, setProductQuery] = useState('');
   const [shopQuery, setShopQuery] = useState('');
@@ -45,6 +48,7 @@ export function HomePage() {
       .then(res => {
         const all = res.data?.banners || [];
         setBanners(all.filter(b => !b.type || b.type === 'homepage_hero'));
+        setOfferBanners(all.filter(b => b.type === 'offer_banner'));
         const collections = all.filter(b => b.type === 'collection_banner');
         if (collections.length > 0) {
           setCollectionBanners(collections);
@@ -149,13 +153,13 @@ export function HomePage() {
       {/* Mobile Search Bar (Moved from Header) */}
       <div className="md:hidden px-4 pt-3 pb-2 bg-white relative">
         <div className="relative flex items-center cursor-text">
-          <Search className="w-5 h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={productQuery}
             onChange={(e) => setProductQuery(e.target.value)}
             placeholder="Search sarees, kurtis, brands..."
-            className="w-full bg-white border border-gray-300 rounded-full py-3.5 pl-14 pr-4 text-[15px] font-medium text-gray-900 placeholder-gray-500 focus:outline-none focus:border-brand-navy focus:ring-1 focus:ring-brand-navy transition-all shadow-sm cursor-text"
+            className="w-full bg-white border border-gray-300 rounded-full py-2.5 pl-10 pr-4 text-[14px] font-medium text-gray-900 placeholder-gray-500 focus:outline-none focus:border-brand-navy focus:ring-1 focus:ring-brand-navy transition-all shadow-xs cursor-text"
           />
         </div>
         {productQuery && (
@@ -174,10 +178,10 @@ export function HomePage() {
         )}
       </div>
 
-      <div className="max-w-[1280px] mx-auto px-4 pt-1 md:pt-4 md:mb-2 relative">
+      <div className="max-w-[1280px] mx-auto px-4 pt-1 md:pt-3 md:mb-1 relative">
         {/* Location Search Bar */}
-        <div className="relative block w-full md:w-[600px] md:mx-auto mb-5">
-          <div className="bg-blue-50 border border-blue-100 rounded-full px-5 py-3.5 md:py-4 flex items-center gap-3 cursor-text transition-all focus-within:bg-blue-100 focus-within:shadow-md md:shadow-sm md:hover:shadow-md group">
+        <div className="relative block w-full md:w-[600px] md:mx-auto mb-3">
+          <div className="bg-blue-50 border border-blue-100 rounded-full px-4 py-2.5 md:py-3 flex items-center gap-2.5 cursor-text transition-all focus-within:bg-blue-100 focus-within:shadow-md md:shadow-sm md:hover:shadow-md group">
             <svg className="w-5 h-5 md:w-6 md:h-6 text-brand-navy group-focus-within:scale-110 transition-transform shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="8" strokeWidth="2" />
               <line x1="12" y1="2" x2="12" y2="6" strokeWidth="2" strokeLinecap="round" />
@@ -212,77 +216,70 @@ export function HomePage() {
         </div>
       </div>
 
-      {/* 1. Hero Banner Carousel */}
-      <div className="animate-section px-4 md:px-6 mb-8 max-w-[1280px] mx-auto mt-2 md:mt-4">
-        {banners.length > 0 ? (
-          <div ref={carouselRef} className="flex gap-6 overflow-x-auto snap-x snap-mandatory hide-scrollbar mt-2 scroll-smooth">
-            {banners.map((banner) => (
-              <div key={banner.id} className="relative w-full shrink-0 snap-center rounded-[2rem] md:rounded-3xl lg:rounded-[2rem] overflow-hidden bg-gray-50 aspect-[3/2] md:aspect-[3/1] lg:aspect-[7/2] group border border-gray-100 shadow-sm">
-                <img src={banner.image_url} alt={banner.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" />
-
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end px-6 py-8">
-                  <div className="mb-2">
-                    <span className="bg-black/40 backdrop-blur-md text-white/90 text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-widest">
-                      {banner.badge || 'NEW SEASON'}
-                    </span>
-                  </div>
-                  <h2 className="text-white text-4xl sm:text-5xl font-serif font-bold mb-1 leading-tight tracking-wide" style={{ fontFamily: 'Georgia, serif' }}>
-                    {banner.title}
-                  </h2>
-                  <p className="text-white/90 font-medium text-sm tracking-wide">
-                    {banner.subtitle || 'Explore our latest collection'}
-                  </p>
-
-                </div>
-              </div>
+      {/* 0.9. Offers Banner Strip (Below Location Bar, Above Hero Banner) */}
+      <div className="animate-section px-4 md:px-6 mb-4 max-w-[1280px] mx-auto">
+        {offerBanners.length > 0 ? (
+          <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory hide-scrollbar scroll-smooth">
+            {offerBanners.map((ob) => (
+              <Link
+                key={ob.id}
+                to={ob.link_url || '/offers'}
+                className="relative w-full shrink-0 snap-center rounded-2xl overflow-hidden bg-gradient-to-r from-[#7c2d12] via-[#b45309] to-[#d97706] aspect-[2.7/1] md:aspect-[4.5/1] shadow-md border border-amber-200/40 block"
+              >
+                <img src={ob.image_url} alt={ob.title || 'Special Offer'} className="w-full h-full object-cover" />
+              </Link>
             ))}
           </div>
         ) : (
-          <div className="flex gap-6 overflow-x-auto snap-x snap-mandatory hide-scrollbar mt-2">
-            <div className="relative w-full shrink-0 snap-center rounded-[2rem] md:rounded-3xl lg:rounded-[2rem] overflow-hidden bg-gray-50 aspect-[3/2] md:aspect-[3/1] lg:aspect-[7/2] group border border-gray-100 shadow-sm">
-              <img src={imgHeroBannerPremium} alt="Hero Banner" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" />
-
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end px-6 py-8">
-                <div className="mb-2">
-                  <span className="bg-black/40 backdrop-blur-md text-white/90 text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-widest">
-                    SILK EDIT
-                  </span>
-                </div>
-                <h2 className="text-white text-4xl sm:text-5xl font-serif font-bold mb-1 leading-tight tracking-wide" style={{ fontFamily: 'Georgia, serif' }}>
-                  Kanjeevaram<br />Heirlooms
-                </h2>
-                <p className="text-white/90 font-medium text-sm tracking-wide">
-                  Up to 50% off
-                </p>
-              </div>
-            </div>
-          </div>
+          <Link
+            to="/offers"
+            className="block w-full rounded-2xl overflow-hidden shadow-md hover:shadow-lg transition-shadow"
+          >
+            <img
+              src={imgOfferBanner}
+              alt="First Order Offer - Flat 20% OFF, Free Delivery & ₹100+ Wallet Benefits"
+              className="w-full h-auto md:max-h-[165px] object-cover block"
+            />
+          </Link>
         )}
       </div>
 
-      {/* API Error / Offline Recovery Banner */}
-      {error && products.length === 0 && vendors.length === 0 && categories.length === 0 && (
-        <div className="max-w-[1280px] mx-auto px-4 mb-6">
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                <WifiOff className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="font-bold text-gray-900 text-sm">Unable to load latest stores and products</h4>
-                <p className="text-xs text-gray-600">{error}. Please check your internet connection and try again.</p>
-              </div>
-            </div>
-            <button
-              onClick={() => fetchData(true)}
-              className="inline-flex items-center gap-2 bg-brand-navy hover:bg-blue-900 text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-all active:scale-95 shrink-0"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Retry
-            </button>
+      {/* 1. Hero Banner Carousel (Clean image only, reduced height, clickable link) */}
+      <div className="animate-section px-4 md:px-6 mb-5 max-w-[1280px] mx-auto mt-1">
+        {banners.length > 0 ? (
+          <div ref={carouselRef} className="flex gap-4 overflow-x-auto snap-x snap-mandatory hide-scrollbar scroll-smooth">
+            {banners.map((banner) => {
+              const target = banner.link_url || '/category/all';
+              const isExternal = /^https?:\/\//i.test(target);
+              const content = (
+                <img
+                  src={banner.image_url}
+                  alt={banner.title || 'Featured Banner'}
+                  className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500 ease-out"
+                />
+              );
+              const cardClass = "relative block w-full shrink-0 snap-center rounded-2xl md:rounded-3xl overflow-hidden bg-gray-50 aspect-[2.1/1] sm:aspect-[2.8/1] md:aspect-[3.6/1] group border border-gray-100 shadow-sm";
+              return isExternal ? (
+                <a key={banner.id} href={target} target="_blank" rel="noopener noreferrer" className={cardClass}>
+                  {content}
+                </a>
+              ) : (
+                <Link key={banner.id} to={target} className={cardClass}>
+                  {content}
+                </Link>
+              );
+            })}
           </div>
-        </div>
-      )}
+        ) : (
+          <Link to="/category/all?gender=Women" className="block relative w-full rounded-2xl md:rounded-3xl overflow-hidden bg-[#091534] aspect-[2.1/1] sm:aspect-[2.8/1] md:aspect-[3.6/1] group border border-blue-900/30 shadow-md">
+            <img
+              src={imgHeroBannerPremium}
+              alt="Silk Saree Collection"
+              className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500 ease-out"
+            />
+          </Link>
+        )}
+      </div>
 
       {/* 1.5. Shop by Store (Vendors) */}
       {(vendors.length > 0 || loading) && (
@@ -319,43 +316,127 @@ export function HomePage() {
       </div>
       )}
 
-      {/* 2. Categories Ribbon (Myntra Style) */}
-      {(categories.length > 0 || loading) && (
-      <div className="animate-section z-30 mb-8 px-4 max-w-[1280px] mx-auto mt-4">
-        <div className="flex justify-between items-end mb-4">
-          <h3 className="text-2xl font-bold text-gray-900 tracking-tight font-serif">Shop by Category</h3>
-          <Link to="/category/all" className="text-brand-navy hover:text-red-900 text-sm font-medium transition-colors">See all {'>'}</Link>
-        </div>
-        <div className="flex gap-4 md:gap-6 overflow-x-auto hide-scrollbar pb-4 snap-x px-2 pt-2">
-          {categories.slice(0, 10).map((cat, i) => {
-            const glows = [
-              'shadow-[0_0_15px_rgba(236,72,153,0.4)] border-pink-100', // pink
-              'shadow-[0_0_15px_rgba(59,130,246,0.4)] border-blue-100', // blue
-              'shadow-[0_0_15px_rgba(234,179,8,0.4)] border-yellow-100',  // yellow
-              'shadow-[0_0_15px_rgba(168,85,247,0.4)] border-purple-100', // purple
-              'shadow-[0_0_15px_rgba(34,197,94,0.4)] border-green-100', // green
-            ];
-            const glowClass = glows[i % glows.length];
-            const fallbackImages = [imgHeroBannerPremium, imgAarti, imgHeroBanner];
-            const fallback = fallbackImages[i % fallbackImages.length];
+      {/* 2. Categories Ribbon with Separate Women & Men Toggle + Shop by Budget */}
+      {(categories.length > 0 || loading) && (() => {
+        const menProducts = products.filter(p => String(p.gender || '').toLowerCase() === 'men');
+        const menCatNames = new Set(menProducts.map(p => String(p.category || '').toLowerCase()).filter(Boolean));
+        const realMenCategories = categories.filter(c => menCatNames.has(String(c.name || '').toLowerCase()));
 
-            return (
-              <Link key={cat.id} to={`/category/${cat.id}`} className="flex flex-col items-center gap-2.5 group w-[76px] md:w-[90px] shrink-0 snap-start">
-                <div className={`w-[72px] h-[72px] md:w-[84px] md:h-[84px] rounded-[18px] bg-white overflow-hidden border ${glowClass} transition-transform duration-300 group-hover:-translate-y-1`}>
-                  <img 
-                    src={cat.image_url || fallback} 
-                    alt={cat.name} 
-                    className="w-full h-full object-cover" 
-                    onError={(e) => { e.target.src = fallback; e.target.onerror = null; }} 
-                  />
-                </div>
-                <span className="text-[9px] md:text-[10px] font-extrabold text-gray-800 text-center uppercase tracking-widest leading-tight truncate w-full px-1">{cat.name}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-      )}
+        const womenProducts = products.filter(p => ['women', 'any', ''].includes(String(p.gender || '').toLowerCase()));
+        const womenCatNames = new Set(womenProducts.map(p => String(p.category || '').toLowerCase()).filter(Boolean));
+        const realWomenCategories = womenCatNames.size > 0
+          ? categories.filter(c => womenCatNames.has(String(c.name || '').toLowerCase()))
+          : categories;
+
+        const sampleMenCategories = [
+          { id: 'men-shirts', name: 'Shirts', search: 'Shirt', image_url: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=300&q=80' },
+          { id: 'men-tshirts', name: 'T-Shirts', search: 'T-Shirt', image_url: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=300&q=80' },
+          { id: 'men-trousers', name: 'Trousers', search: 'Trouser', image_url: 'https://images.unsplash.com/photo-1473966968600-fa801b869a1a?w=300&q=80' },
+          { id: 'men-ethnic', name: 'Ethnic Wear', search: 'Kurta', image_url: 'https://images.unsplash.com/photo-1597983073493-88cd35cf93b0?w=300&q=80' },
+          { id: 'men-jeans', name: 'Jeans', search: 'Jeans', image_url: 'https://images.unsplash.com/photo-1542272604-787c3835535d?w=300&q=80' }
+        ];
+
+        const displayedCategories = selectedGender === 'Men'
+          ? (realMenCategories.length > 0 ? realMenCategories : sampleMenCategories)
+          : realWomenCategories;
+
+        const budgetTiers = [
+          { id: 'under_500', label: 'Under\n₹500 >', bg: 'bg-rose-50 border-rose-100 text-rose-800' },
+          { id: '500_1000', label: '₹500 -\n₹1,000 >', bg: 'bg-purple-50 border-purple-100 text-purple-800' },
+          { id: '1000_2000', label: '₹1,000 -\n₹2,000 >', bg: 'bg-emerald-50 border-emerald-100 text-emerald-800' },
+          { id: '2000_3000', label: '₹2,000 -\n₹3,000 >', bg: 'bg-blue-50 border-blue-100 text-blue-800' },
+          { id: '3000_5000', label: '₹3,000 -\n₹5,000 >', bg: 'bg-amber-50 border-amber-100 text-amber-800' },
+          { id: 'above_5000', label: '₹5,000+\nPremium >', bg: 'bg-pink-50 border-pink-100 text-pink-800' }
+        ];
+
+        return (
+          <div className="animate-section z-30 mb-8 px-4 max-w-[1280px] mx-auto mt-4">
+            <div className="flex justify-between items-end mb-4">
+              <h3 className="text-2xl font-bold text-gray-900 tracking-tight font-serif">Shop by Category</h3>
+              <Link to={`/category/all?gender=${selectedGender}`} className="text-brand-navy hover:text-red-900 text-sm font-medium transition-colors">See all {'>'}</Link>
+            </div>
+
+            {/* Separate Women & Men Buttons */}
+            <div className="flex items-center gap-3 mb-5">
+              <button
+                type="button"
+                onClick={() => setSelectedGender('Women')}
+                className={`flex-1 sm:flex-initial sm:min-w-[140px] py-2.5 px-5 rounded-2xl text-sm font-bold border transition-all ${
+                  selectedGender === 'Women'
+                    ? 'bg-pink-600 text-white border-pink-600 shadow-sm'
+                    : 'bg-pink-50/70 text-pink-900 border-pink-200 hover:bg-pink-100'
+                }`}
+              >
+                ♀ Women
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedGender('Men')}
+                className={`flex-1 sm:flex-initial sm:min-w-[140px] py-2.5 px-5 rounded-2xl text-sm font-bold border transition-all ${
+                  selectedGender === 'Men'
+                    ? 'bg-[#012980] text-white border-[#012980] shadow-sm'
+                    : 'bg-blue-50/70 text-[#012980] border-blue-200 hover:bg-blue-100'
+                }`}
+              >
+                ♂ Men
+              </button>
+            </div>
+
+            <div className={`rounded-3xl p-4 border mb-6 ${selectedGender === 'Women' ? 'bg-pink-50/40 border-pink-100' : 'bg-blue-50/40 border-blue-100'}`}>
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-sm font-bold text-gray-900">
+                  {selectedGender === 'Women' ? "Women's Fashion" : "Men's Fashion"}
+                </span>
+                <Link to={`/category/all?gender=${selectedGender}`} className="text-xs font-bold text-brand-navy hover:underline">
+                  View All {'>'}
+                </Link>
+              </div>
+              <div className="flex gap-4 md:gap-6 overflow-x-auto hide-scrollbar pb-2 snap-x">
+                {displayedCategories.slice(0, 10).map((cat, i) => {
+                  const fallbackImages = [imgHeroBannerPremium, imgAarti, imgHeroBanner];
+                  const fallback = fallbackImages[i % fallbackImages.length];
+                  const targetUrl = cat.search
+                    ? `/category/all?gender=Men&search=${encodeURIComponent(cat.search)}`
+                    : `/category/${cat.id}?gender=${selectedGender}`;
+
+                  return (
+                    <Link key={cat.id} to={targetUrl} className="flex flex-col items-center gap-2 group w-[74px] md:w-[88px] shrink-0 snap-start">
+                      <div className="w-[70px] h-[70px] md:w-[82px] md:h-[82px] rounded-2xl bg-white overflow-hidden border border-gray-200/80 shadow-xs transition-transform duration-300 group-hover:-translate-y-1">
+                        <img
+                          src={cat.image_url || fallback}
+                          alt={cat.name}
+                          className="w-full h-full object-cover"
+                          onError={(e) => { e.target.src = fallback; e.target.onerror = null; }}
+                        />
+                      </div>
+                      <span className="text-[10px] font-bold text-gray-800 text-center leading-tight truncate w-full px-0.5">{cat.name}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Gender-Specific Shop by Budget Grid */}
+            <div>
+              <h4 className="text-lg font-bold text-gray-900 font-serif mb-0.5">
+                {selectedGender}&apos;s Shop by Budget
+              </h4>
+              <p className="text-xs text-gray-500 mb-3">Find your style within your budget.</p>
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                {budgetTiers.map(tier => (
+                  <Link
+                    key={tier.id}
+                    to={`/category/all?gender=${selectedGender}&price=${tier.id}`}
+                    className={`rounded-2xl border p-3 text-center flex flex-col items-center justify-center min-h-[72px] hover:shadow-sm transition-shadow ${tier.bg}`}
+                  >
+                    <span className="text-xs font-extrabold whitespace-pre-line leading-snug">{tier.label}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <div className="max-w-[1400px] mx-auto w-full px-4 md:px-6">
 
@@ -500,56 +581,6 @@ export function HomePage() {
           </Link>
           */}
 
-          {/* Best Sellers */}
-          {products.filter(p => p.is_bestseller).length > 0 && (
-            <div>
-              <div className="flex justify-between items-center px-4 py-4 mb-4 border-b border-gray-100 bg-white rounded-t-2xl shadow-sm">
-                <h3 className="text-xl md:text-2xl font-bold text-gray-900 tracking-tight font-serif">Best Selling</h3>
-                <Link to="/collection/best-sellers" className="text-brand-navy hover:text-blue-900 text-sm md:text-base font-semibold flex items-center gap-2 transition-colors">View All →</Link>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6">
-                {products.filter(p => p.is_bestseller).slice(0, 6).map(product => (
-                  <div key={product.id} className="hover:-translate-y-2 transition-transform duration-300 h-full">
-                    <ProductCard product={product} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Middle Advertisement Block */}
-          {/*
-          <div className="rounded-[1.5rem] overflow-hidden bg-white shadow-sm border border-gray-100">
-            <AdBanner
-              imageUrl={imgAarti}
-              altText="Middle Ad"
-              link="/category/all"
-            />
-          </div>
-          */}
-
-          {/* Trending */}
-          {products.filter(p => p.is_trending).length > 0 && (
-            <div>
-              <div className="flex justify-between items-end mb-4">
-                <div className="flex items-center gap-2">
-                  <svg className="w-6 h-6 text-[#E57E25]" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                  </svg>
-                  <h3 className="text-2xl font-bold text-gray-900 tracking-tight font-serif mb-0">Trending Now</h3>
-                </div>
-                <Link to="/collection/trending" className="text-brand-navy hover:text-red-900 text-sm font-medium transition-colors">See all {'>'}</Link>
-              </div>
-              <div className="flex overflow-x-auto gap-4 md:gap-6 hide-scrollbar pb-4 snap-x">
-                {products.filter(p => p.is_trending).slice(0, 8).map(product => (
-                  <div key={product.id} className="w-[160px] md:w-[220px] flex-shrink-0 snap-start h-full hover:-translate-y-1 transition-transform duration-300">
-                    <ProductCard product={product} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* Beautiful Collections */}
           <div className="pt-2">
             <div className="flex items-center gap-2 mb-4">
@@ -581,63 +612,7 @@ export function HomePage() {
             </div>
           </div>
 
-          {/* Recommended for You */}
-          {products.length > 6 && (
-            <div className="pt-2">
-              <div className="flex justify-between items-end mb-4">
-                <div className="flex items-center gap-2">
-                  <svg className="w-6 h-6 text-[#E57E25]" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-                  </svg>
-                  <h3 className="text-2xl font-bold text-gray-900 tracking-tight font-serif mb-0">Recommended for You</h3>
-                </div>
-                <Link to="/collection/recommended" className="text-brand-navy hover:text-red-900 text-sm font-medium transition-colors">See all {'>'}</Link>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6">
-                {products.filter(p => !p.is_trending).slice(0, 6).map(product => (
-                  <div key={`rec-${product.id}`} className="hover:-translate-y-2 transition-transform duration-300 h-full">
-                    <ProductCard product={product} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* Categories horizontally scrolling products */}
-
-          {/* Featured Stores */}
-          {vendors.length > 0 && (
-            <div className="mt-8 mb-12">
-              <div className="flex justify-between items-end mb-6 border-b border-gray-100 pb-4 px-2">
-                <div>
-                  <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 tracking-tight font-serif mb-1">Featured Stores</h2>
-                  <p className="text-gray-500 text-sm md:text-base font-medium">Discover unique collections from our top vendors</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6">
-                {vendors.map(store => (
-                  <Link to={`/store/${store.id}`} key={store.id} className="group block h-full">
-                    <div className="bg-white rounded-2xl overflow-hidden border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-300 h-full flex flex-col hover:-translate-y-1">
-                      <div className="aspect-[4/3] bg-gray-50 relative overflow-hidden">
-                        {store.store_image ? (
-                          <img src={store.store_image} alt={store.business_name || store.store_name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-brand-navy/20">
-                            <Store className="w-12 h-12" />
-                          </div>
-                        )}
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                      </div>
-                      <div className="p-4 flex-1 flex flex-col items-center justify-center text-center">
-                        <h3 className="font-bold text-gray-900 text-lg group-hover:text-brand-navy transition-colors line-clamp-1">{store.business_name || store.store_name}</h3>
-                        <span className="text-xs text-brand-navy font-semibold uppercase tracking-wider mt-2 bg-brand-navy/5 px-3 py-1 rounded-full">Visit Store</span>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
           {categories.map((cat) => {
             const catProducts = products.filter(p => p.category === cat.name);
             if (catProducts.length === 0) return null;
@@ -658,37 +633,7 @@ export function HomePage() {
             );
           })}
 
-          {/* Customer Reviews */}
-          <div className="mb-2 mt-8">
-            <div className="text-center mb-8">
-              <h3 className="text-2xl md:text-3xl font-bold text-[#012980] mb-2 font-serif" style={{ fontFamily: 'Georgia, serif' }}>What Our Customers Say</h3>
-              <p className="text-gray-500">Trusted by thousands of happy shoppers.</p>
-            </div>
-
-            <div className="flex gap-6 overflow-x-auto snap-x hide-scrollbar pb-4 px-2">
-              {[
-                { name: "Priya Sharma", rating: 5, review: "Absolutely in love with the silk saree I bought! The quality is top-notch and the delivery was super fast." },
-                { name: "Anjali Verma", rating: 5, review: "The festive collection is amazing. Bought a lehenga for my sister's wedding and everyone complimented it." },
-                { name: "Sneha Reddy", rating: 4, review: "Great products and good prices. The cotton kurti fits perfectly and is very comfortable." },
-                { name: "Riya Kapoor", rating: 5, review: "SWABHIVAR SHOPPER never disappoints. The app is so easy to use and the customer service is excellent." }
-              ].map((rev, idx) => (
-                <div key={idx} className="w-[280px] shrink-0 snap-start bg-white p-6 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-gray-100 flex flex-col justify-between">
-                  <div>
-                    <div className="flex gap-1 mb-3 text-brand-navy text-lg">
-                      {'★'.repeat(rev.rating)}{'☆'.repeat(5 - rev.rating)}
-                    </div>
-                    <p className="text-sm text-gray-600 leading-relaxed italic">"{rev.review}"</p>
-                  </div>
-                  <div className="mt-4 pt-4 border-t border-gray-100">
-                    <p className="font-bold text-gray-900 text-sm">{rev.name}</p>
-                    <p className="text-xs text-gray-400">Verified Buyer</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Bottom Features Block (Authentic Products, etc) */}
+          {/* Bottom Features Block (Authentic Products, Top Vendors, etc) */}
           <div className="bg-white py-6 px-4 md:p-8 rounded-2xl mt-0 mb-0 shadow-sm border border-gray-100">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8 divide-x-0 md:divide-x divide-gray-100">
               <div className="flex flex-col md:flex-row items-center md:items-start gap-4 px-4 text-center md:text-left">
@@ -698,13 +643,13 @@ export function HomePage() {
                   <p className="text-gray-500 text-xs md:text-sm">Handpicked collections</p>
                 </div>
               </div>
-              <div className="flex flex-col md:flex-row items-center md:items-start gap-4 px-4 text-center md:text-left">
-                <div className="w-12 h-12 rounded-full bg-brand-navy/10 flex items-center justify-center text-brand-navy text-2xl border border-brand-navy/20">🔄</div>
+              <Link to="/stores" className="flex flex-col md:flex-row items-center md:items-start gap-4 px-4 text-center md:text-left hover:opacity-85 transition-opacity">
+                <div className="w-12 h-12 rounded-full bg-brand-navy/10 flex items-center justify-center text-brand-navy text-2xl border border-brand-navy/20">🏪</div>
                 <div>
-                  <h4 className="text-gray-900 font-semibold">Easy Replacements</h4>
-                  <p className="text-gray-500 text-xs md:text-sm">30 days replacement policy</p>
+                  <h4 className="text-gray-900 font-semibold">Top Vendors</h4>
+                  <p className="text-gray-500 text-xs md:text-sm">Trusted local shops</p>
                 </div>
-              </div>
+              </Link>
               <div className="flex flex-col md:flex-row items-center md:items-start gap-4 px-4 text-center md:text-left">
                 <div className="w-12 h-12 rounded-full bg-green-50 flex items-center justify-center text-green-500 text-2xl border border-green-100">🔒</div>
                 <div>

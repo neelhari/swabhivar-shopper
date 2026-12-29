@@ -175,15 +175,8 @@ export function VendorSignupPage() {
 
   const submitVendorSignup = async (activePaymentId) => {
     if (isSubmittingRef.current) return;
-    const finalPaymentId = activePaymentId || paymentId;
-    if (!finalPaymentId) {
-      setError('Please complete payment to continue');
-      return;
-    }
-    if (!selectedPlan) {
-      setError('Please select a subscription plan');
-      return;
-    }
+    const finalPaymentId = activePaymentId || paymentId || 'FREE_UNLIMITED_PLAN';
+    const effectivePlanId = selectedPlan?.id || plans.find(p => Number(p.price) === 0)?.id || plans[0]?.id || null;
 
     isSubmittingRef.current = true;
     setLoading(true);
@@ -197,7 +190,7 @@ export function VendorSignupPage() {
         password: formData.password,
         store_name: formData.storeName.trim(),
         address: formData.storeAddress.trim(),
-        plan_id: selectedPlan.id,
+        plan_id: effectivePlanId,
         payment_id: finalPaymentId,
         referral_code: formData.referralCode,
         store_image: storeImage,
@@ -327,8 +320,7 @@ export function VendorSignupPage() {
     }
 
     if (step === 3) {
-      if (!paymentDone) return setError('Please complete payment to continue');
-      await submitVendorSignup(paymentId);
+      await submitVendorSignup(paymentId || 'FREE_UNLIMITED_PLAN');
     }
 
     if (step === 4) {
@@ -361,6 +353,7 @@ export function VendorSignupPage() {
             <Store className="w-6 h-6 text-[#012980]" />
             <h1 className="text-3xl font-bold text-gray-900">Become a Vendor</h1>
           </div>
+          <p className="text-[#fe6603] font-bold text-sm mb-1">Grow More. Reach More. Earn More.</p>
           <p className="text-gray-500">Apply to sell your products on Swabhivar Shoppers</p>
         </div>
 
@@ -696,85 +689,74 @@ export function VendorSignupPage() {
               </div>
             )}
 
-            {/* Step 3 — Subscription Plan */}
+            {/* Step 3 — Free Unlimited Registration, Benefits & Commission */}
             {step === 3 && (
-              <div className="space-y-4">
+              <div className="space-y-5">
                 <div className="text-center mb-2">
                   <CreditCard className="w-10 h-10 text-[#012980] mx-auto mb-2" />
-                  <h2 className="text-lg font-bold text-gray-900">Choose a Subscription Plan</h2>
-                  <p className="text-gray-500 text-sm">Select a plan to activate your vendor account</p>
+                  <h2 className="text-lg font-bold text-gray-900">Free Vendor Registration</h2>
+                  <p className="text-gray-500 text-sm">Start selling with Unlimited Products — ₹0 Registration Fee</p>
                 </div>
 
-                {loadingPlans ? (
-                  <p className="text-center text-gray-400 py-4">Loading plans...</p>
-                ) : plans.length === 0 ? (
-                  <p className="text-center text-gray-400 py-4">No plans available.</p>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {plans.map(plan => {
-                      const features = plan.features || {};
-                      const featureList = [
-                        { label: 'Products', value: features.product_limit || 'Unlimited' },
-                        { label: 'Commission', value: `${features.commission_percent || '0'}%` },
-                        { label: 'Images/Product', value: features.images_per_product || '—' },
-                        features.seo_enabled ? { label: 'Advanced SEO' } : null,
-                        features.analytics_enabled ? { label: 'Store Analytics' } : null,
-                        features.verification_badge_enabled ? { label: 'Verification Badge' } : null,
-                      ].filter(Boolean);
-
-                      return (
-                        <button key={plan.id} type="button"
-                          onClick={() => {
-                            setSelectedPlan(plan);
-                            if (!paymentDone) { setPaymentId(''); }
-                          }}
-                          className={`relative p-5 rounded-[20px] border-2 text-left transition-all flex flex-col group ${
-                            selectedPlan?.id === plan.id
-                              ? 'border-[#012980] bg-gradient-to-br from-[#012980]/5 to-transparent shadow-[0_8px_20px_rgba(254,102,3,0.1)]'
-                              : 'border-gray-100 hover:border-[#012980]/30 bg-white hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:-translate-y-1'
-                          }`}>
-                          {selectedPlan?.id === plan.id && (
-                            <CheckCircle2 className="absolute top-4 right-4 w-5 h-5 text-[#012980]" />
-                          )}
-                          <p className="font-bold text-gray-900 text-lg">{plan.name}</p>
-                          <p className="text-[#012980] font-extrabold text-2xl mt-1">₹{plan.price}</p>
-                          <p className="text-gray-500 text-sm mt-0.5 mb-4">{plan.months} month{plan.months > 1 ? 's' : ''} access</p>
-                          
-                          <ul className="space-y-2 mt-auto">
-                            {featureList.map((f, i) => (
-                              <li key={i} className="flex items-start gap-2 text-sm text-gray-600">
-                                <CheckCircle2 className="w-4 h-4 text-[#012980] mt-0.5 flex-shrink-0" />
-                                <span>{f.label}{f.value ? `: ${f.value}` : ''}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {selectedPlan && !paymentDone && (
-                  <button type="button" onClick={handlePayment} disabled={loading}
-                    className="w-full flex items-center justify-center gap-2 bg-[#036e26] text-white py-3 rounded-xl font-semibold text-sm hover:bg-[#025a1f] transition-colors disabled:opacity-50">
-                    {loading ? 'Opening payment...' : `Pay ₹${selectedPlan.price} & Continue`}
-                  </button>
-                )}
-
-                {paymentDone && (
-                  <div className="flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-xl">
-                    <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
+                {/* Free Unlimited Plan Card */}
+                <div className="p-5 rounded-2xl border-2 border-emerald-500 bg-emerald-50/50 shadow-xs">
+                  <div className="flex items-center justify-between gap-2 mb-2">
                     <div>
-                      <p className="text-green-700 font-semibold text-sm">
-                        {recoveredPaid ? 'Subscription Payment Already Verified' : 'Payment Successful!'}
-                      </p>
-                      <p className="text-green-600 text-xs">Payment ID: {paymentId}</p>
-                      {recoveredPaid && (
-                        <p className="text-green-700 text-xs mt-0.5">Your prior subscription payment was restored. Click "Send OTP" below to receive your verification code.</p>
-                      )}
+                      <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-emerald-600 text-white px-2.5 py-0.5 rounded-full mb-1">
+                        100% Free
+                      </span>
+                      <h3 className="font-extrabold text-gray-900 text-lg">Unlimited Products Plan</h3>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-2xl font-black text-emerald-700">₹0</p>
+                      <p className="text-[11px] text-gray-500">No subscription fee</p>
                     </div>
                   </div>
-                )}
+                  <p className="text-xs text-gray-600 font-medium">
+                    Add unlimited products, manage orders, and grow your shop nationwide with zero upfront cost.
+                  </p>
+                </div>
+
+                {/* How Our Commission Works */}
+                <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200">
+                  <h3 className="font-extrabold text-[#012980] text-sm mb-1">How Our Commission Works</h3>
+                  <p className="text-xs text-gray-700 leading-relaxed font-medium">
+                    We charge a 5% commission only on successful orders. There is no registration fee and no subscription fee.
+                  </p>
+                </div>
+
+                {/* Benefits You Get with SWABHIVAR */}
+                <div className="p-4 rounded-2xl bg-white border border-gray-200 shadow-2xs">
+                  <h3 className="font-extrabold text-gray-900 text-sm mb-3">Benefits You Get with SWABHIVAR</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {[
+                      'National-Wide Reach',
+                      'Online Marketplace Presence',
+                      'Dedicated Digital Shop',
+                      'Direct Customer Shopping',
+                      'Direct Shop Search',
+                      'Shop Name Visibility',
+                      'Product Listing & Display',
+                      'Customer Acquisition',
+                      'Digital Marketing',
+                      'Festival Promotions',
+                      'Trending Product Promotions',
+                      'New Arrivals Promotions',
+                      'Vendor App Access',
+                      'Delivery Integration',
+                      'Nationwide Delivery Support',
+                      'Online Payment Integration',
+                      'Referral Benefits',
+                      'Customer Loyalty & Rewards',
+                      'Digital Brand Identity',
+                    ].map((benefit) => (
+                      <div key={benefit} className="flex items-center gap-2 text-xs text-gray-700 font-medium">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>{benefit}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -819,7 +801,7 @@ export function VendorSignupPage() {
                   Back
                 </button>
               )}
-              <button type="submit" disabled={loading || (step === 3 && !paymentDone)}
+              <button type="submit" disabled={loading}
                 className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-[#012980] to-[#ff7b23] text-white py-4 rounded-[16px] font-bold text-lg hover:shadow-[0_8px_20px_rgba(254,102,3,0.3)] hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:hover:transform-none disabled:hover:shadow-none">
                 {loading ? <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : null}
                 {loading ? 'Processing...' : step === 1 ? 'Continue' : step === 2 ? 'Continue' : step === 3 ? 'Send OTP' : 'Verify & Submit'}

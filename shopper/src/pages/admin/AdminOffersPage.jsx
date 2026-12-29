@@ -338,21 +338,73 @@ export function AdminOffersPage() {
       </div>
 
       {/* tabs */}
-      <div className="flex gap-1 bg-gray-100 p-1 rounded-xl w-fit mb-6">
+      <div className="flex flex-wrap gap-1 bg-gray-100 p-1 rounded-xl w-fit mb-6">
         {[
           { key: 'offers', label: 'Offers', icon: <Percent className="w-3.5 h-3.5" /> },
           { key: 'coupons', label: 'Coupons', icon: <Ticket className="w-3.5 h-3.5" /> },
+          { key: 'activation', label: '4-Offer Activation', icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
         ].map(t => (
           <button key={t.key} onClick={() => setTab(t.key)}
             className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${tab === t.key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             {t.icon} {t.label}
-            <span className={`ml-1 text-xs px-1.5 py-0.5 rounded-full ${tab === t.key ? 'text-white' : 'bg-gray-200 text-gray-500'}`}
-              style={tab === t.key ? { backgroundColor: accent } : {}}>
-              {t.key === 'offers' ? offers.length : coupons.length}
-            </span>
+            {t.key !== 'activation' && (
+              <span className={`ml-1 text-xs px-1.5 py-0.5 rounded-full ${tab === t.key ? 'text-white' : 'bg-gray-200 text-gray-500'}`}
+                style={tab === t.key ? { backgroundColor: accent } : {}}>
+                {t.key === 'offers' ? offers.length : coupons.length}
+              </span>
+            )}
           </button>
         ))}
       </div>
+
+      {tab === 'activation' && (() => {
+        const fourOffers = [
+          { key: 'first_checkout', title: 'Every Month – First Checkout', desc: 'Wallet credit on product price for customer’s 1st checkout of the month' },
+          { key: 'third_checkout', title: 'Every Month – Third Checkout', desc: 'Wallet credit on product price for customer’s 3rd checkout of the month' },
+          { key: 'weekend', title: 'Saturday & Sunday', desc: 'Weekend wallet benefit on eligible product price' },
+          { key: 'festival', title: 'Festival Offer', desc: 'Special wallet benefit during selected festival period' },
+        ];
+        return (
+          <div className="space-y-4 mb-8">
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-900">
+              <strong>Non-Overlapping Rule:</strong> If multiple offers overlap, only one offer amount is credited in the backend to prevent double-crediting. Credits apply after delivery &amp; return window completion.
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {fourOffers.map(fo => {
+                const existing = offers.find(o => o.offer_rule_key === fo.key || String(o.name || '').toLowerCase().includes(fo.title.toLowerCase().slice(0, 12)));
+                const isActive = existing ? Boolean(existing.is_active) : true;
+                const pct = existing?.discount_percent ?? 1;
+                return (
+                  <div key={fo.key} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-2xs space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-extrabold text-gray-900 text-sm">{fo.title}</h3>
+                        <p className="text-xs text-gray-500 mt-0.5">{fo.desc}</p>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-500'}`}>
+                        {isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-xs">
+                      <span className="font-bold text-gray-700">Wallet Reward: <strong className="text-[#036e26]">{pct}%</strong></span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (existing) toggleActive(existing, 'offer');
+                          else setWizard({ type: 'offer', initial: { name: fo.title, discount_percent: 1, offer_rule_key: fo.key } });
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#012980] text-white font-bold hover:bg-blue-900 transition"
+                      >
+                        {existing ? (isActive ? 'Deactivate' : 'Activate') : 'Configure & Activate'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* description banner */}
       <div className={`rounded-xl p-4 mb-5 text-sm flex items-start gap-3 ${tab === 'offers' ? 'bg-green-50 text-green-800' : 'bg-blue-50 text-blue-800'}`}>

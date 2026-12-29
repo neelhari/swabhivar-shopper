@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Users, Mail, Phone, Calendar, Search } from "lucide-react";
+import { Users, Mail, Phone, Calendar, Search, MessageCircle, MapPin } from "lucide-react";
 import { motion } from "framer-motion";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
@@ -8,6 +8,7 @@ export function AdminCustomersPage() {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [customerDetails, setCustomerDetails] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
@@ -46,6 +47,9 @@ export function AdminCustomersPage() {
   };
 
   const filtered = customers.filter(c => {
+    const loc = locationFilter.trim().toLowerCase();
+    const locText = `${c.state || ""} ${c.district || ""} ${c.city || ""} ${c.town || ""} ${c.address || ""}`.toLowerCase();
+    if (loc && !locText.includes(loc)) return false;
     if (!search) return true;
     const term = search.toLowerCase();
     return (
@@ -66,14 +70,23 @@ export function AdminCustomersPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Customers</h1>
-          <p className="text-gray-400 text-xs mt-0.5">{customers.length} total users</p>
+          <p className="text-gray-400 text-xs mt-0.5">
+            {customers.length} total users {locationFilter ? `• ${filtered.length} matching "${locationFilter}"` : ''}
+          </p>
         </div>
       </div>
 
-      <div className="relative mb-6">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search customers by name, email, or phone..."
-          className="w-full pl-9 pr-4 py-3 rounded-xl bg-white border border-gray-100 text-gray-900 text-sm focus:outline-none focus:border-brand-navy/30 shadow-sm" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search customers by name, email, or phone..."
+            className="w-full pl-9 pr-4 py-3 rounded-xl bg-white border border-gray-100 text-gray-900 text-sm focus:outline-none focus:border-brand-navy/30 shadow-sm" />
+        </div>
+        <div className="relative">
+          <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} placeholder="Filter by State, District, or Town..."
+            className="w-full pl-9 pr-4 py-3 rounded-xl bg-white border border-gray-100 text-gray-900 text-sm focus:outline-none focus:border-brand-navy/30 shadow-sm" />
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
@@ -85,6 +98,7 @@ export function AdminCustomersPage() {
                 <th className="text-left py-4 px-4 sm:px-6 font-semibold">Contact</th>
                 <th className="text-left py-4 px-4 sm:px-6 font-semibold">Role</th>
                 <th className="text-left py-4 px-4 sm:px-6 font-semibold">Joined</th>
+                <th className="text-right py-4 px-4 sm:px-6 font-semibold">WhatsApp</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#036e26]/5">
@@ -134,11 +148,23 @@ export function AdminCustomersPage() {
                       {new Date(customer.created_at).toLocaleDateString("en-IN")}
                     </div>
                   </td>
+                  <td className="py-4 px-4 sm:px-6 text-right" onClick={(e) => e.stopPropagation()}>
+                    {customer.phone ? (
+                      <a
+                        href={`https://wa.me/91${String(customer.phone).replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(`Hi ${customer.name || 'Customer'}, greeting from SWABHIVAR Shopper!`)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                      </a>
+                    ) : <span className="text-xs text-gray-400">—</span>}
+                  </td>
                 </motion.tr>
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="py-12 text-center text-gray-500">
+                  <td colSpan={5} className="py-12 text-center text-gray-500">
                     No customers found
                   </td>
                 </tr>

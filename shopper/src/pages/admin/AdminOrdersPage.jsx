@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { 
-  MessageCircle, 
-  ChevronDown, 
-  Printer, 
-  FileText, 
-  ExternalLink, 
-  Truck, 
-  Store, 
-  Building2, 
-  Search, 
-  CheckCircle2, 
+import {
+  MessageCircle,
+  ChevronDown,
+  Printer,
+  FileText,
+  ExternalLink,
+  Truck,
+  Store,
+  Building2,
+  Search,
+  CheckCircle2,
   AlertCircle,
   Clock,
   Package,
@@ -20,16 +20,39 @@ import { toast } from "react-toastify";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
 
-const STATUSES = ["pending", "paid", "processing", "partially_shipped", "shipped", "delivered", "cancelled"];
+const STATUSES = [
+  "ordered",
+  "pending",
+  "cancelled",
+  "dispatch",
+  "shipped",
+  "delivered",
+  "return_approval_sent",
+  "return_approved",
+  "return_rejected",
+  "return_approval_cancelled",
+  "return_shipped",
+  "return_delivered_to_vendor",
+  "return_period_completed",
+];
 
 const STATUS_COLORS = {
+  ordered: "bg-sky-100 text-sky-800 border-sky-200",
   pending: "bg-amber-100 text-amber-800 border-amber-200",
   paid: "bg-blue-100 text-blue-800 border-blue-200",
   processing: "bg-yellow-100 text-yellow-800 border-yellow-200",
+  dispatch: "bg-orange-100 text-orange-800 border-orange-200",
   partially_shipped: "bg-purple-100 text-purple-800 border-purple-200",
   shipped: "bg-indigo-100 text-indigo-800 border-indigo-200",
   delivered: "bg-emerald-100 text-emerald-800 border-emerald-200",
   cancelled: "bg-rose-100 text-rose-800 border-rose-200",
+  return_approval_sent: "bg-amber-50 text-amber-800 border-amber-200",
+  return_approved: "bg-teal-100 text-teal-800 border-teal-200",
+  return_rejected: "bg-red-100 text-red-800 border-red-200",
+  return_approval_cancelled: "bg-gray-100 text-gray-700 border-gray-200",
+  return_shipped: "bg-purple-100 text-purple-800 border-purple-200",
+  return_delivered_to_vendor: "bg-cyan-100 text-cyan-800 border-cyan-200",
+  return_period_completed: "bg-green-100 text-green-800 border-green-200",
 };
 
 export function AdminOrdersPage() {
@@ -95,7 +118,7 @@ export function AdminOrdersPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to dispatch platform package");
-      
+
       toast.success(`Platform package dispatched! AWB: ${data.package?.awb || 'Assigned'}`);
       fetchOrders();
     } catch (err) {
@@ -129,8 +152,8 @@ export function AdminOrdersPage() {
 
   const notifyWhatsApp = (order) => {
     let address = {};
-    try { address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {}); } catch(e) {}
-    
+    try { address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {}); } catch (e) { }
+
     const phone = (order.user_phone || address.mobile || "0000000000").replace(/\D/g, "");
     const awb = order.tracking_id || order.platform_package?.awb;
     const trackMsg = awb ? ` Your tracking AWB is ${awb}.${order.tracking_link ? ` Track here: ${order.tracking_link}` : ""}` : "";
@@ -150,12 +173,12 @@ export function AdminOrdersPage() {
     let items = [];
     try {
       items = typeof order.items === 'string' ? JSON.parse(order.items) : (order.items || []);
-    } catch(e) {}
-    
+    } catch (e) { }
+
     let address = {};
     try {
       address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {});
-    } catch(e) {}
+    } catch (e) { }
 
     const subtotal = items.reduce((sum, item) => sum + ((item.variant?.price || item.product?.price || 0) * item.qty), 0);
     const rows = items.map((item, idx) => `
@@ -307,11 +330,11 @@ export function AdminOrdersPage() {
 
   const sendInvoiceWhatsApp = (order) => {
     let items = [];
-    try { items = typeof order.items === 'string' ? JSON.parse(order.items) : (order.items || []); } catch(e) {}
-    
+    try { items = typeof order.items === 'string' ? JSON.parse(order.items) : (order.items || []); } catch (e) { }
+
     let address = {};
-    try { address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {}); } catch(e) {}
-    
+    try { address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {}); } catch (e) { }
+
     const phone = (order.user_phone || address.mobile || "0000000000").replace(/\D/g, "");
     const itemsText = items.map((i) => `• ${i.product?.name || i.name} ×${i.qty} — ₹${(i.variant?.price || i.product?.price || 0) * i.qty}`).join("\n");
     const msg = encodeURIComponent(
@@ -325,9 +348,9 @@ export function AdminOrdersPage() {
 
   const printLabel = (order) => {
     let items = [];
-    try { items = typeof order.items === 'string' ? JSON.parse(order.items) : (order.items || []); } catch(e) {}
+    try { items = typeof order.items === 'string' ? JSON.parse(order.items) : (order.items || []); } catch (e) { }
     let address = {};
-    try { address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {}); } catch(e) {}
+    try { address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {}); } catch (e) { }
 
     const itemRows = items.map((item) => {
       const unitStr = item.variant?.size ? ` (${escapeHtml(item.variant?.size)})` : '';
@@ -434,7 +457,7 @@ export function AdminOrdersPage() {
 
   return (
     <div className="w-full max-w-6xl mx-auto space-y-6">
-      
+
       {/* 1. Header with Title & Stats */}
       <div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Orders</h1>
@@ -445,17 +468,16 @@ export function AdminOrdersPage() {
 
       {/* 2. Top Navigation Tabs & Search (Matching ULMGH369 Reference) */}
       <div className="bg-white p-3 rounded-2xl border border-gray-100 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-        
+
         {/* Toggle Tabs */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 scrollbar-hide">
-          
+
           <button
             onClick={() => setActiveTab("all")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs ${
-              activeTab === "all"
-                ? "bg-[#012980] text-white shadow-blue-900/20"
-                : "bg-gray-50 text-gray-600 hover:bg-gray-100"
-            }`}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs ${activeTab === "all"
+              ? "bg-[#012980] text-white shadow-blue-900/20"
+              : "bg-gray-50 text-gray-600 hover:bg-gray-100"
+              }`}
           >
             <Layers className="w-4 h-4" />
             <span>All Orders</span>
@@ -466,11 +488,10 @@ export function AdminOrdersPage() {
 
           <button
             onClick={() => setActiveTab("platform")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs ${
-              activeTab === "platform"
-                ? "bg-[#fe6603] text-white shadow-orange-600/20"
-                : "bg-gray-50 text-gray-600 hover:bg-gray-100"
-            }`}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs ${activeTab === "platform"
+              ? "bg-[#fe6603] text-white shadow-orange-600/20"
+              : "bg-gray-50 text-gray-600 hover:bg-gray-100"
+              }`}
           >
             <Building2 className="w-4 h-4" />
             <span>Admin Orders</span>
@@ -481,11 +502,10 @@ export function AdminOrdersPage() {
 
           <button
             onClick={() => setActiveTab("vendor")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs ${
-              activeTab === "vendor"
-                ? "bg-[#fe6603] text-white shadow-orange-600/20"
-                : "bg-gray-50 text-gray-600 hover:bg-gray-100"
-            }`}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs ${activeTab === "vendor"
+              ? "bg-[#fe6603] text-white shadow-orange-600/20"
+              : "bg-gray-50 text-gray-600 hover:bg-gray-100"
+              }`}
           >
             <Store className="w-4 h-4" />
             <span>Vendor Orders</span>
@@ -523,11 +543,10 @@ export function AdminOrdersPage() {
             <button
               key={s}
               onClick={() => setStatusFilter(s)}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-bold capitalize transition-colors ${
-                statusFilter === s
-                  ? "bg-[#012980] text-white shadow-xs"
-                  : "bg-white border border-gray-200 text-gray-600 hover:border-gray-400"
-              }`}
+              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-bold capitalize transition-colors ${statusFilter === s
+                ? "bg-[#012980] text-white shadow-xs"
+                : "bg-white border border-gray-200 text-gray-600 hover:border-gray-400"
+                }`}
             >
               {s === "all" ? `All (${count})` : `${s.replace('_', ' ')} (${count})`}
             </button>
@@ -546,7 +565,7 @@ export function AdminOrdersPage() {
         <div className="space-y-4">
           {filteredOrders.map((order, i) => {
             let address = {};
-            try { address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {}); } catch(e) {}
+            try { address = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {}); } catch (e) { }
 
             const isCod = String(order.payment_method || '').toLowerCase() === 'cod';
             const isExpanded = expanded === order.id;
@@ -572,7 +591,7 @@ export function AdminOrdersPage() {
                       <span className="text-gray-400 text-xs">
                         {new Date(order.created_at).toLocaleDateString("en-IN", { day: '2-digit', month: 'short', year: 'numeric' })}
                       </span>
-                      
+
                       {/* Overall Status Badge */}
                       <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${STATUS_COLORS[order.status] || "bg-gray-100 text-gray-700 border-gray-200"}`}>
                         {order.status?.replace('_', ' ')}
@@ -626,10 +645,10 @@ export function AdminOrdersPage() {
                 {/* Expanded Details Panel */}
                 {isExpanded && (
                   <div className="p-4 sm:p-6 border-t border-gray-100 space-y-6 bg-gray-50/40">
-                    
+
                     {/* Customer & Shipping Details (2-Column Grid) */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      
+
                       {/* Customer Info Box */}
                       <div className="bg-white p-4 rounded-xl border border-gray-200/80 shadow-2xs space-y-2">
                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Customer Details</p>
@@ -691,7 +710,7 @@ export function AdminOrdersPage() {
                         </div>
 
                         <div className="bg-white rounded-2xl border-2 border-blue-100 p-4 sm:p-5 shadow-xs space-y-4">
-                          
+
                           {/* Package Header */}
                           <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                             <div className="flex items-center gap-2">
@@ -703,11 +722,10 @@ export function AdminOrdersPage() {
                               </span>
                             </div>
 
-                            <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
-                              order.platform_package.status === 'shipped' 
-                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' 
-                                : 'bg-amber-100 text-amber-800 border border-amber-200'
-                            }`}>
+                            <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${order.platform_package.status === 'shipped'
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                              : 'bg-amber-100 text-amber-800 border border-amber-200'
+                              }`}>
                               {order.platform_package.status}
                             </span>
                           </div>
@@ -841,11 +859,10 @@ export function AdminOrdersPage() {
                                   </p>
                                 </div>
 
-                                <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
-                                  isDispatched
-                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                    : 'bg-amber-100 text-amber-800 border border-amber-200'
-                                }`}>
+                                <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${isDispatched
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                  : 'bg-amber-100 text-amber-800 border border-amber-200'
+                                  }`}>
                                   {isDispatched ? 'Dispatched' : 'Pending'}
                                 </span>
                               </div>

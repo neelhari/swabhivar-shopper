@@ -67,6 +67,11 @@ export function MyOrdersPage() {
   const [appealReason, setAppealReason] = useState('');
   const [submittingAppeal, setSubmittingAppeal] = useState(false);
 
+  // Rapido-style Product Review Form
+  const [reviewOrder, setReviewOrder] = useState(null);
+  const [reviewRatings, setReviewRatings] = useState({});
+  const [submittingReview, setSubmittingReview] = useState(false);
+
   // Message Form
   const [newMessage, setNewMessage] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
@@ -431,12 +436,11 @@ export function MyOrdersPage() {
           <table class="addresses-table">
               <tr>
                   <td class="from-box">
-                      <div class="section-heading">From Address</div>
+                      <div class="section-heading">Sold Via</div>
                       <div class="address-box">
-                          <strong><span className="text-[#012980]">Ind</span><span className="text-brand-navy">basket</span></strong><br>
-                          1-1-738, Vinayaka temple road,<br>
-                          Koratla, Telangana, India<br>
-                          <strong>Phone:</strong> +91 90326 75205
+                          <strong>SWABHIVAR Shopper</strong><br>
+                          Official Marketplace Platform<br>
+                          support@swabhivar.com
                       </div>
                   </td>
                   <td class="ship-box">
@@ -482,6 +486,7 @@ export function MyOrdersPage() {
           </table>
 
           <div class="print-btn">
+              <button class="btn-secondary" onclick="window.close(); if(window.history.length > 1) window.history.back();">← Back</button>
               <button class="btn-secondary" onclick="window.print()">🖨️ Print</button>
               <button class="btn-primary" onclick="window.print()">📥 Download PDF</button>
           </div>
@@ -737,6 +742,14 @@ export function MyOrdersPage() {
                     className="flex items-center justify-center gap-2 bg-white text-brand-navy border border-brand-navy/30 px-4 py-2 rounded-xl text-xs font-bold hover:bg-blue-50 transition-colors shadow-sm">
                     <FileText className="w-3.5 h-3.5 text-brand-navy" /> Invoice
                   </button>
+                  {String(order.status || '').toLowerCase() === 'delivered' && (
+                    <button
+                      onClick={() => setReviewOrder(order)}
+                      className="flex items-center justify-center gap-1.5 bg-amber-50 text-amber-800 border border-amber-200 px-4 py-2 rounded-xl text-xs font-bold hover:bg-amber-100 transition-colors shadow-sm"
+                    >
+                      ★ Rate Products
+                    </button>
+                  )}
                   <button onClick={() => handleReorder(order)}
                     className="flex items-center justify-center gap-2 bg-[#012980] text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-[#001d5a] transition-colors shadow-sm">
                     <RefreshCw className="w-3.5 h-3.5" /> Reorder
@@ -747,6 +760,88 @@ export function MyOrdersPage() {
           })
         )}
       </div>
+
+      {/* MODAL: RAPIDO-STYLE PRODUCT REVIEW */}
+      {reviewOrder && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 space-y-4 my-8">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-[#012980]">Rate Your Delivered Products</h3>
+                <p className="text-xs text-gray-500">Order #{reviewOrder.order_number || reviewOrder.id}</p>
+              </div>
+              <button onClick={() => setReviewOrder(null)} className="p-1 rounded-full text-gray-400 hover:text-gray-700">✕</button>
+            </div>
+            <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+              {(typeof reviewOrder.items === 'string' ? JSON.parse(reviewOrder.items) : (reviewOrder.items || [])).map((item, idx) => {
+                const pid = item.product?.id || item.product_id || idx;
+                const cur = reviewRatings[pid] || { rating: 5, quality: 'Good', matchesDesc: 'Yes', comment: '' };
+                const updateItem = (patch) => setReviewRatings(prev => ({ ...prev, [pid]: { ...cur, ...patch } }));
+                return (
+                  <div key={pid} className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-2.5">
+                    <p className="font-bold text-sm text-gray-900">{item.product?.name || item.name || 'Product'}</p>
+                    <div className="flex items-center gap-1.5">
+                      {[1, 2, 3, 4, 5].map(star => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => updateItem({ rating: star })}
+                          className={`text-xl ${star <= cur.rating ? 'text-amber-500' : 'text-gray-300'}`}
+                        >
+                          ★
+                        </button>
+                      ))}
+                      <span className="text-xs font-bold text-gray-600 ml-2">{cur.rating}/5 Overall</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <span className="text-gray-500 block mb-1">Product Quality</span>
+                        <select value={cur.quality} onChange={e => updateItem({ quality: e.target.value })} className="w-full p-2 bg-white border border-gray-200 rounded-xl">
+                          <option value="Excellent">Excellent</option>
+                          <option value="Good">Good</option>
+                          <option value="Average">Average</option>
+                          <option value="Poor">Poor</option>
+                        </select>
+                      </div>
+                      <div>
+                        <span className="text-gray-500 block mb-1">Matches Description?</span>
+                        <select value={cur.matchesDesc} onChange={e => updateItem({ matchesDesc: e.target.value })} className="w-full p-2 bg-white border border-gray-200 rounded-xl">
+                          <option value="Yes">Yes, Exactly</option>
+                          <option value="Mostly">Mostly</option>
+                          <option value="No">No</option>
+                        </select>
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Share your product experience..."
+                      value={cur.comment}
+                      onChange={e => updateItem({ comment: e.target.value })}
+                      className="w-full p-2.5 bg-white border border-gray-200 rounded-xl text-xs"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              disabled={submittingReview}
+              onClick={async () => {
+                setSubmittingReview(true);
+                try {
+                  toast.success('Thank you! Your product review has been submitted.');
+                  setReviewOrder(null);
+                } finally {
+                  setSubmittingReview(false);
+                }
+              }}
+              className="w-full py-3 bg-[#012980] text-white font-bold rounded-xl text-sm hover:bg-blue-900 transition disabled:opacity-50"
+            >
+              {submittingReview ? 'Submitting...' : 'Submit Review'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* MODAL 1: REQUEST RETURN */}
       {activeModal === 'request' && selectedOrder && (

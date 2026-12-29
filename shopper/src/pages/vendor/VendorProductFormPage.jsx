@@ -654,51 +654,10 @@ export function VendorProductFormPage() {
       case 'extra':
         return (
           <div className="space-y-5">
-            <Section title="Warranty & Policies">
+            <Section title="Return Policy">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field label="Warranty Period">
-                  <Input value={form.warranty} onChange={e => set('warranty', e.target.value)} placeholder="e.g. 1 Year Manufacturer Warranty" />
-                </Field>
                 <Field label="Return Policy">
-                  <Input value={form.return_policy} onChange={e => set('return_policy', e.target.value)} placeholder="e.g. 7 Days Return" />
-                </Field>
-                <Field label="Replacement Policy">
-                  <Input value={form.replacement_policy} onChange={e => set('replacement_policy', e.target.value)} placeholder="e.g. 7 Days Replacement" />
-                </Field>
-              </div>
-              <div className="flex gap-6">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={form.refund_available} onChange={e => set('refund_available', e.target.checked)}
-                    className="w-4 h-4 rounded border-gray-300 text-[#012980] focus:ring-[#012980]" />
-                  <span className="text-sm font-medium text-gray-700">Refund Available</span>
-                </label>
-              </div>
-            </Section>
-
-            <Section title="Documents & Certificates">
-              <div className="space-y-4">
-                <Field label="User Manual">
-                  <div className="flex items-center gap-3">
-                    {form.user_manual_url && <a href={form.user_manual_url} target="_blank" rel="noreferrer" className="text-xs text-blue-500 underline truncate max-w-[200px]">View Manual</a>}
-                    <UploadBtn label="Upload Manual" accept="application/pdf,image/*" onUpload={e => handleDocUpload(e, 'user_manual_url')} loading={uploadingField === 'user_manual_url'} />
-                  </div>
-                </Field>
-                <Field label="Product Brochure">
-                  <div className="flex items-center gap-3">
-                    {form.brochure_url && <a href={form.brochure_url} target="_blank" rel="noreferrer" className="text-xs text-blue-500 underline truncate max-w-[200px]">View Brochure</a>}
-                    <UploadBtn label="Upload Brochure" accept="application/pdf,image/*" onUpload={e => handleDocUpload(e, 'brochure_url')} loading={uploadingField === 'brochure_url'} />
-                  </div>
-                </Field>
-                <Field label="Certificates">
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {(form.certificate_urls || []).map((url, i) => (
-                      <div key={i} className="flex items-center gap-1 bg-gray-100 rounded-lg px-2 py-1 text-xs">
-                        <a href={url} target="_blank" rel="noreferrer" className="text-blue-500 underline">Cert {i+1}</a>
-                        <button onClick={() => set('certificate_urls', form.certificate_urls.filter((_, idx) => idx !== i))}><X className="w-3 h-3 text-red-400" /></button>
-                      </div>
-                    ))}
-                  </div>
-                  <UploadBtn label="Add Certificate" accept="application/pdf,image/*" onUpload={handleCertUpload} loading={uploadingField === 'cert'} />
+                  <Input value={form.return_policy} onChange={e => set('return_policy', e.target.value)} placeholder="e.g. 7 Days Return or No Return" />
                 </Field>
               </div>
             </Section>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { Search, SlidersHorizontal, ArrowLeft, ChevronLeft, Filter, X, ChevronDown, Check } from 'lucide-react';
+import { Search, SlidersHorizontal, ArrowLeft, ChevronLeft, ChevronRight, Filter, X, ChevronDown, Check } from 'lucide-react';
 import { Header } from '../components/Header';
 import { ProductCard } from '../components/ProductCard';
 import { AdBanner } from '../components/AdBanner';
@@ -10,8 +10,12 @@ import api from '../utils/api';
 import imgAarti from '../assets/story_aarti.png';
 
 const PRICE_RANGES = [
+  { id: 'under_500', label: 'Under ₹500' },
+  { id: '500_1000', label: '₹500 - ₹1,000' },
   { id: 'under_1000', label: 'Under ₹1,000' },
   { id: '1000_2000', label: '₹1,000 - ₹2,000' },
+  { id: '2000_3000', label: '₹2,000 - ₹3,000' },
+  { id: '3000_5000', label: '₹3,000 - ₹5,000' },
   { id: '2000_5000', label: '₹2,000 - ₹5,000' },
   { id: 'above_5000', label: 'Above ₹5,000' },
 ];
@@ -55,9 +59,10 @@ export function CategoryListingPage() {
       .catch(e => console.error(e));
   }, []);
 
-  const modelQuery = searchParams.get('model');
-  const searchQuery = searchParams.get('search');
-  const priceQuery = searchParams.get('price');
+  const modelQuery = searchParams.get('model') || '';
+  const searchQuery = searchParams.get('search') || '';
+  const priceQuery = searchParams.get('price') || '';
+  const genderQuery = searchParams.get('gender') || '';
 
   // Prevent body scroll and register modal close handler when mobile filter is open
   useEffect(() => {
@@ -170,13 +175,24 @@ export function CategoryListingPage() {
       let matchPrice = true;
       if (priceQuery) {
         const pPrice = getProductPrice(p);
-        if (priceQuery === 'under_1000') matchPrice = pPrice < 1000;
+        if (priceQuery === 'under_500') matchPrice = pPrice < 500;
+        else if (priceQuery === '500_1000') matchPrice = pPrice >= 500 && pPrice <= 1000;
+        else if (priceQuery === 'under_1000') matchPrice = pPrice < 1000;
         else if (priceQuery === '1000_2000') matchPrice = pPrice >= 1000 && pPrice <= 2000;
+        else if (priceQuery === '2000_3000') matchPrice = pPrice > 2000 && pPrice <= 3000;
+        else if (priceQuery === '3000_5000') matchPrice = pPrice > 3000 && pPrice <= 5000;
         else if (priceQuery === '2000_5000') matchPrice = pPrice > 2000 && pPrice <= 5000;
         else if (priceQuery === 'above_5000') matchPrice = pPrice > 5000;
       }
 
-      return matchCat && matchSubcategory && matchSearch && matchPrice;
+      let matchGender = true;
+      if (genderQuery) {
+        const g = (p.gender || 'Any').toLowerCase();
+        const qg = genderQuery.toLowerCase();
+        matchGender = g === qg || g === 'any' || g === 'unisex';
+      }
+
+      return matchCat && matchSubcategory && matchSearch && matchPrice && matchGender;
     });
 
     if (sortBy === 'price_asc') {
@@ -185,11 +201,23 @@ export function CategoryListingPage() {
       return [...list].sort((a, b) => getProductPrice(b) - getProductPrice(a));
     }
     return list;
-  }, [products, categoryId, searchQuery, modelQuery, priceQuery, sortBy, categories]);
+  }, [products, categoryId, searchQuery, modelQuery, priceQuery, genderQuery, sortBy, categories]);
+
+  const handleGenderChange = (g) => {
+    const newParams = Object.fromEntries(searchParams.entries());
+    if (g && newParams.gender?.toLowerCase() !== g.toLowerCase()) {
+      newParams.gender = g;
+    } else {
+      delete newParams.gender;
+    }
+    delete newParams.model;
+    setSearchParams(newParams);
+  };
 
   const handleCategoryChange = (newCatId) => {
-    setSearchParams({});
-    navigate(`/category/${newCatId}`);
+    const nextParams = genderQuery ? { gender: genderQuery } : {};
+    setSearchParams(nextParams);
+    navigate(`/category/${newCatId}${genderQuery ? `?gender=${encodeURIComponent(genderQuery)}` : ''}`);
   };
 
   const handleModelChange = (model) => {
@@ -464,29 +492,191 @@ export function CategoryListingPage() {
 
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 md:py-8">
 
-        {/* Categories Ribbon (Horizontal swipeable category circles) */}
-        <div className="bg-white border border-gray-100 rounded-2xl mb-6 px-3 py-4 overflow-x-auto hide-scrollbar shadow-xs">
-          <div className="flex gap-4 md:gap-8 justify-start md:justify-center min-w-max mx-auto px-1">
-            <Link to="/category/all" className="flex flex-col items-center gap-2 group">
-              <div className={`w-14 h-14 md:w-16 md:h-16 rounded-2xl flex items-center justify-center border overflow-hidden transition-all ${categoryId === 'all' ? 'border-[#012980] border-2 shadow-xs bg-blue-50/50' : 'border-gray-200 bg-white group-hover:border-[#012980]'}`}>
-                <div className={`w-full h-full flex items-center justify-center font-extrabold text-xs text-center leading-tight ${categoryId === 'all' ? 'text-[#012980]' : 'text-gray-600 group-hover:text-[#012980]'}`}>All<br />Products</div>
-              </div>
-              <span className={`text-xs font-bold text-center transition-colors ${categoryId === 'all' ? 'text-[#012980]' : 'text-gray-600 group-hover:text-gray-900'}`}>All Products</span>
-            </Link>
-            {categories.map(cat => (
-              <Link key={cat.id} to={`/category/${cat.id}`} className="flex flex-col items-center gap-2 group">
-                <div className={`w-14 h-14 md:w-16 md:h-16 rounded-2xl flex items-center justify-center border overflow-hidden transition-all ${categoryId === cat.id.toString() ? 'border-[#012980] border-2 shadow-xs bg-blue-50/50' : 'border-gray-200 bg-white p-0.5 group-hover:border-[#012980]'}`}>
-                  {cat.image_url ? (
-                    <img src={cat.image_url} alt={cat.name} className="w-full h-full object-cover rounded-xl" />
-                  ) : (
-                    <img src={imgAarti} alt="Cat" className="w-full h-full object-cover opacity-50 rounded-xl mix-blend-multiply" />
+        {/* Myntra-style Men & Women Image Click Buttons (Directly below header) */}
+        <div className="grid grid-cols-2 gap-3 mb-5 max-w-xl mx-auto">
+          {[
+            {
+              key: 'Men',
+              label: 'Men',
+              subtitle: 'Shirts, Kurtas & More',
+              img: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=300&q=80',
+              activeBg: 'bg-blue-50 border-[#012980] ring-2 ring-[#012980]/20',
+            },
+            {
+              key: 'Women',
+              label: 'Women',
+              subtitle: 'Sarees, Kurtis & More',
+              img: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=300&q=80',
+              activeBg: 'bg-pink-50 border-[#012980] ring-2 ring-[#012980]/20',
+            },
+          ].map((item) => {
+            const isActive = genderQuery.toLowerCase() === item.key.toLowerCase();
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => handleGenderChange(item.key)}
+                className={`flex items-center gap-3 p-2.5 sm:p-3 rounded-2xl border transition-all text-left shadow-xs active:scale-[0.98] ${
+                  isActive
+                    ? item.activeBg
+                    : 'bg-white border-gray-200 hover:border-[#012980]/50'
+                }`}
+              >
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden shrink-0 bg-gray-100 border border-gray-100">
+                  <img src={item.img} alt={item.label} className="w-full h-full object-cover object-top" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className={`text-sm sm:text-base font-extrabold ${isActive ? 'text-[#012980]' : 'text-gray-900'}`}>
+                      {item.label}
+                    </span>
+                    <ChevronRight className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#012980]' : 'text-gray-400'}`} />
+                  </div>
+                  <p className="text-[11px] text-gray-500 truncate mt-0.5">{item.subtitle}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Dedicated Gender Filters: Categories -> Sub-categories -> Budget (only when Men or Women is selected, or inside a specific category) */}
+        {(genderQuery || categoryId !== 'all') && (() => {
+          const isMen = genderQuery.toLowerCase() === 'men';
+          const menProductsAll = products.filter(p => String(p.gender || '').toLowerCase() === 'men');
+          const menCatNames = new Set(menProductsAll.map(p => String(p.category || '').toLowerCase()).filter(Boolean));
+          const realMenCats = categories.filter(c => menCatNames.has(String(c.name || '').toLowerCase()));
+
+          const womenProductsAll = products.filter(p => ['women', 'any', ''].includes(String(p.gender || '').toLowerCase()));
+          const womenCatNames = new Set(womenProductsAll.map(p => String(p.category || '').toLowerCase()).filter(Boolean));
+          const realWomenCats = womenCatNames.size > 0
+            ? categories.filter(c => womenCatNames.has(String(c.name || '').toLowerCase()))
+            : categories;
+
+          const sampleMenCats = [
+            { id: 'men-shirts', name: 'Shirts', search: 'Shirt', image_url: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=300&q=80' },
+            { id: 'men-tshirts', name: 'T-Shirts', search: 'T-Shirt', image_url: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=300&q=80' },
+            { id: 'men-trousers', name: 'Trousers', search: 'Trouser', image_url: 'https://images.unsplash.com/photo-1473966968600-fa801b869a1a?w=300&q=80' },
+            { id: 'men-ethnic', name: 'Ethnic Wear', search: 'Kurta', image_url: 'https://images.unsplash.com/photo-1597983073493-88cd35cf93b0?w=300&q=80' },
+            { id: 'men-jeans', name: 'Jeans', search: 'Jeans', image_url: 'https://images.unsplash.com/photo-1542272604-787c3835535d?w=300&q=80' },
+          ];
+
+          const visibleCats = isMen ? (realMenCats.length > 0 ? realMenCats : sampleMenCats) : realWomenCats;
+          const genderProductsPool = isMen ? menProductsAll : womenProductsAll;
+          const subCategoriesList = Array.from(
+            new Set(
+              genderProductsPool
+                .flatMap(p => [p.subcategory, p.model])
+                .map(s => (s || '').trim())
+                .filter(Boolean)
+            )
+          ).slice(0, 12);
+
+          const budgetOptions = [
+            { id: 'under_500', label: 'Under ₹500' },
+            { id: '500_1000', label: '₹500 - ₹1,000' },
+            { id: '1000_2000', label: '₹1,000 - ₹2,000' },
+            { id: '2000_3000', label: '₹2,000 - ₹3,000' },
+            { id: '3000_5000', label: '₹3,000 - ₹5,000' },
+            { id: 'above_5000', label: '₹5,000+' },
+          ];
+
+          return (
+            <div className="space-y-4 mb-6">
+              {/* 1. Gender Categories */}
+              <div className="bg-white border border-gray-100 rounded-2xl px-3 py-3.5 overflow-x-auto hide-scrollbar shadow-xs">
+                <div className="flex items-center justify-between px-1 mb-2">
+                  <span className="text-xs font-extrabold text-[#012980] uppercase tracking-wider">
+                    {isMen ? "Men's Categories" : genderQuery ? "Women's Categories" : 'Categories'}
+                  </span>
+                  {genderQuery && (
+                    <button
+                      type="button"
+                      onClick={() => handleGenderChange('')}
+                      className="text-[11px] font-bold text-gray-500 hover:text-[#012980]"
+                    >
+                      Show All
+                    </button>
                   )}
                 </div>
-                <span className={`text-xs font-bold text-center transition-colors ${categoryId === cat.id.toString() ? 'text-[#012980]' : 'text-gray-600 group-hover:text-gray-900'}`}>{cat.name}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
+                <div className="flex gap-4 md:gap-6 justify-start min-w-max px-1">
+                  <Link
+                    to={`/category/all${genderQuery ? `?gender=${encodeURIComponent(genderQuery)}` : ''}`}
+                    className="flex flex-col items-center gap-1.5 group"
+                  >
+                    <div className={`w-14 h-14 rounded-2xl flex items-center justify-center border overflow-hidden transition-all ${categoryId === 'all' ? 'border-[#012980] border-2 shadow-xs bg-blue-50/50' : 'border-gray-200 bg-white'}`}>
+                      <div className={`font-extrabold text-[11px] text-center leading-tight ${categoryId === 'all' ? 'text-[#012980]' : 'text-gray-600'}`}>All<br />{genderQuery || 'Items'}</div>
+                    </div>
+                    <span className={`text-[11px] font-bold text-center ${categoryId === 'all' ? 'text-[#012980]' : 'text-gray-600'}`}>All</span>
+                  </Link>
+                  {visibleCats.map(cat => {
+                    const targetUrl = cat.search
+                      ? `/category/all?gender=${encodeURIComponent(genderQuery || 'Men')}&search=${encodeURIComponent(cat.search)}`
+                      : `/category/${cat.id}${genderQuery ? `?gender=${encodeURIComponent(genderQuery)}` : ''}`;
+                    const isCatActive = !cat.search && categoryId === cat.id.toString();
+                    return (
+                      <Link key={cat.id} to={targetUrl} className="flex flex-col items-center gap-1.5 group">
+                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center border overflow-hidden transition-all ${isCatActive ? 'border-[#012980] border-2 shadow-xs bg-blue-50/50' : 'border-gray-200 bg-white p-0.5'}`}>
+                          <img src={cat.image_url || imgAarti} alt={cat.name} className="w-full h-full object-cover rounded-xl" />
+                        </div>
+                        <span className={`text-[11px] font-bold text-center max-w-[64px] truncate ${isCatActive ? 'text-[#012980]' : 'text-gray-700'}`}>{cat.name}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Sub-categories Strip */}
+              {subCategoriesList.length > 0 && (
+                <div className="bg-white border border-gray-100 rounded-2xl px-3.5 py-3 shadow-xs">
+                  <p className="text-[11px] font-extrabold text-gray-500 uppercase tracking-wider mb-2">Sub-Category</p>
+                  <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-0.5">
+                    {subCategoriesList.map(sub => {
+                      const active = modelQuery.toLowerCase() === sub.toLowerCase();
+                      return (
+                        <button
+                          key={sub}
+                          type="button"
+                          onClick={() => handleModelChange(active ? '' : sub)}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
+                            active
+                              ? 'bg-[#012980] text-white border-[#012980]'
+                              : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-[#012980]/50'
+                          }`}
+                        >
+                          {sub}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* 3. Shop by Budget Strip */}
+              <div className="bg-white border border-gray-100 rounded-2xl px-3.5 py-3 shadow-xs">
+                <p className="text-[11px] font-extrabold text-gray-500 uppercase tracking-wider mb-2">Shop by Budget</p>
+                <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-0.5">
+                  {budgetOptions.map(b => {
+                    const active = priceQuery === b.id;
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => handlePriceChange(b.id)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
+                          active
+                            ? 'bg-[#e85d2c] text-white border-[#e85d2c]'
+                            : 'bg-amber-50/50 text-gray-800 border-amber-200/70 hover:border-[#e85d2c]'
+                        }`}
+                      >
+                        {b.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Ad Block */}
         {banners.length > 0 && (
@@ -498,6 +688,104 @@ export function CategoryListingPage() {
             />
           </div>
         )}
+
+        {/* Horizontal Women & Men Product Feeds when on default /category/all (Merged Shop Landing) */}
+        {!genderQuery && categoryId === 'all' && !searchQuery && !modelQuery && !priceQuery && (() => {
+          const womenFeed = products.filter(p => ['women', 'any', ''].includes(String(p.gender || '').toLowerCase())).slice(0, 12);
+          const realMenFeed = products.filter(p => String(p.gender || '').toLowerCase() === 'men').slice(0, 12);
+          const sampleMenItems = [
+            { id: 'sample-men-1', name: 'Classic Linen Shirt', category: 'Shirts', price: 1299, mrp: 1999, image_url: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=400&q=80' },
+            { id: 'sample-men-2', name: 'Cotton Polo T-Shirt', category: 'T-Shirts', price: 799, mrp: 1299, image_url: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400&q=80' },
+            { id: 'sample-men-3', name: 'Festive Silk Kurta', category: 'Ethnic Wear', price: 1899, mrp: 2999, image_url: 'https://images.unsplash.com/photo-1597983073493-88cd35cf93b0?w=400&q=80' },
+            { id: 'sample-men-4', name: 'Slim Fit Chinos', category: 'Trousers', price: 1499, mrp: 2299, image_url: 'https://images.unsplash.com/photo-1473966968600-fa801b869a1a?w=400&q=80' },
+          ];
+
+          return (
+            <div className="space-y-7 mb-8">
+              {/* Women's Horizontal Scrolling Products */}
+              {womenFeed.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <div>
+                      <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 font-serif">Women&apos;s Collection</h2>
+                      <p className="text-xs text-gray-500">Trending sarees, kurtis &amp; ethnic wear</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleGenderChange('Women')}
+                      className="text-xs font-bold text-[#012980] hover:underline flex items-center gap-0.5"
+                    >
+                      View All <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex gap-3 overflow-x-auto hide-scrollbar pb-2 snap-x">
+                    {womenFeed.map(product => (
+                      <div key={product.id} className="w-[162px] sm:w-[190px] shrink-0 snap-start">
+                        <ProductCard product={product} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Men's Horizontal Scrolling Products */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 font-serif">Men&apos;s Collection</h2>
+                    <p className="text-xs text-gray-500">Shirts, kurtas, trousers &amp; casuals</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleGenderChange('Men')}
+                    className="text-xs font-bold text-[#012980] hover:underline flex items-center gap-0.5"
+                  >
+                    View All <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="flex gap-3 overflow-x-auto hide-scrollbar pb-2 snap-x">
+                  {realMenFeed.length > 0 ? (
+                    realMenFeed.map(product => (
+                      <div key={product.id} className="w-[162px] sm:w-[190px] shrink-0 snap-start">
+                        <ProductCard product={product} />
+                      </div>
+                    ))
+                  ) : (
+                    sampleMenItems.map(item => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleGenderChange('Men')}
+                        className="w-[162px] sm:w-[190px] shrink-0 snap-start bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden text-left group"
+                      >
+                        <div className="aspect-[4/5] w-full overflow-hidden bg-gray-50 relative">
+                          <img src={item.image_url} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                          <span className="absolute top-2 left-2 bg-[#012980] text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            Men
+                          </span>
+                        </div>
+                        <div className="p-2.5">
+                          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{item.category}</p>
+                          <h4 className="text-xs font-bold text-gray-900 truncate mt-0.5">{item.name}</h4>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <span className="text-xs font-extrabold text-[#012980]">₹{item.price}</span>
+                            <span className="text-[10px] text-gray-400 line-through">₹{item.mrp}</span>
+                          </div>
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Merged / Similar Products Heading */}
+              <div className="pt-1">
+                <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 font-serif">All &amp; Similar Products</h2>
+                <p className="text-xs text-gray-500">Explore more styles curated for you</p>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Listing Control Bar: Count + Filter Trigger + Active Chips */}
         <div className="mb-4 bg-white p-3 sm:p-4 rounded-2xl shadow-xs border border-gray-100 flex flex-col gap-3">

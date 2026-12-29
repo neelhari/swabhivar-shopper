@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   Package, CheckCircle, XCircle, X, Search, Clock, Store, Eye,
-  Tag, Image, AlertCircle
+  Tag, Image, AlertCircle, MessageCircle, MapPin, Phone
 } from "lucide-react";
 import { toast } from "react-toastify";
 
@@ -16,12 +16,26 @@ function ProductDetailModal({ product, onClose, onApprove, onReject }) {
     try { customAttrs = JSON.parse(customAttrs); } catch(e) {}
   }
 
+  const [editName, setEditName] = useState(product.name || "");
+  const [editDescription, setEditDescription] = useState(product.description || product.short_description || "");
+  const [editSearchDetails, setEditSearchDetails] = useState(customAttrs.meta_description || product.short_description || "");
+  const [editKeywords, setEditKeywords] = useState(
+    Array.isArray(customAttrs.seo_keywords)
+      ? customAttrs.seo_keywords.join(", ")
+      : (customAttrs.seo_keywords || customAttrs.search_tags || product.seo_keywords || "")
+  );
+
+  const rawPhone = String(product.vendor_phone || product.phone || "").replace(/\D/g, "").slice(-10);
+  const whatsappUrl = rawPhone
+    ? `https://wa.me/91${rawPhone}?text=${encodeURIComponent(`Hi ${product.store_name || product.vendor_name || "Vendor"}, regarding your product "${editName}" on Swabhivar Shoppers...`)}`
+    : null;
+
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <div>
-            <h2 className="font-bold text-gray-900 text-lg">{product.name}</h2>
+            <h2 className="font-bold text-gray-900 text-lg">{editName || product.name}</h2>
             <p className="text-xs text-gray-400 mt-0.5">Submitted by {product.store_name || product.vendor_name || "Vendor"}</p>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
@@ -30,6 +44,40 @@ function ProductDetailModal({ product, onClose, onApprove, onReject }) {
         </div>
 
         <div className="p-6 space-y-5">
+          {/* Vendor Shop, Contact & Location Details + WhatsApp */}
+          <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1 text-xs text-gray-700">
+              <p className="font-extrabold text-sm text-[#012980] flex items-center gap-1.5">
+                <Store className="w-4 h-4" />
+                {product.store_name || product.vendor_name || "Vendor Shop"}
+              </p>
+              {(product.vendor_phone || product.phone) && (
+                <p className="flex items-center gap-1.5">
+                  <Phone className="w-3.5 h-3.5 text-gray-500" />
+                  <span>{product.vendor_phone || product.phone}</span>
+                  {product.vendor_email && <span className="text-gray-400">• {product.vendor_email}</span>}
+                </p>
+              )}
+              {(product.vendor_address || product.pickup_city || product.pickup_state) && (
+                <p className="flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-gray-500 shrink-0" />
+                  <span>{[product.vendor_address, product.pickup_city, product.pickup_state].filter(Boolean).join(", ")}</span>
+                </p>
+              )}
+            </div>
+            {whatsappUrl && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold rounded-xl shadow-xs shrink-0"
+              >
+                <MessageCircle className="w-4 h-4" />
+                WhatsApp Vendor
+              </a>
+            )}
+          </div>
+
           {(images.length > 0 || product.image_url) && (
             <div>
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
@@ -60,12 +108,50 @@ function ProductDetailModal({ product, onClose, onApprove, onReject }) {
             ))}
           </div>
 
-          {(product.short_description || product.description) && (
+          {/* Admin Editable Fields Before Approval */}
+          <div className="bg-amber-50/40 border border-amber-200/80 rounded-xl p-4 space-y-3">
+            <p className="text-xs font-extrabold text-amber-900 uppercase tracking-wider">
+              Edit Product Details Before Approval
+            </p>
             <div>
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Description</p>
-              <p className="text-sm text-gray-600 leading-relaxed">{product.short_description || product.description}</p>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Product Name</label>
+              <input
+                type="text"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:border-[#012980]"
+              />
             </div>
-          )}
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Product Description</label>
+              <textarea
+                rows={3}
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:border-[#012980]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Search Details</label>
+              <input
+                type="text"
+                value={editSearchDetails}
+                onChange={(e) => setEditSearchDetails(e.target.value)}
+                placeholder="Short search summary for customers..."
+                className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:border-[#012980]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Search Keywords (comma separated)</label>
+              <input
+                type="text"
+                value={editKeywords}
+                onChange={(e) => setEditKeywords(e.target.value)}
+                placeholder="e.g. silk saree, bridal wear, kanchipuram"
+                className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:border-[#012980]"
+              />
+            </div>
+          </div>
 
           {customAttrs && Object.keys(customAttrs).length > 0 && (
             <div>
@@ -113,9 +199,17 @@ function ProductDetailModal({ product, onClose, onApprove, onReject }) {
                 className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-red-50 text-red-600 font-semibold rounded-xl hover:bg-red-100 transition-colors text-sm border border-red-100">
                 <XCircle className="w-4 h-4" /> Reject
               </button>
-              <button onClick={() => { onApprove(product.id); onClose(); }}
+              <button onClick={() => {
+                onApprove(product.id, {
+                  name: editName,
+                  description: editDescription,
+                  search_details: editSearchDetails,
+                  seo_keywords: editKeywords,
+                });
+                onClose();
+              }}
                 className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-[#036e26] text-white font-semibold rounded-xl hover:bg-[#025a1f] transition-colors text-sm">
-                <CheckCircle className="w-4 h-4" /> Approve & Publish
+                <CheckCircle className="w-4 h-4" /> Save &amp; Approve
               </button>
             </>
           )}
@@ -146,10 +240,14 @@ export function AdminProductRequestsPage() {
 
   useEffect(() => { fetchRequests(); }, []);
 
-  const handleApprove = async (id) => {
+  const handleApprove = async (id, edits = null) => {
     setProcessingId(id);
     try {
-      const res = await fetch(`${BACKEND_URL}/admin/product-requests/${id}/approve`, { method: "PUT", headers });
+      const res = await fetch(`${BACKEND_URL}/admin/product-requests/${id}/approve`, {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify(edits || {}),
+      });
       const data = await res.json();
       if (!res.ok) return toast.error(data.error || "Failed to approve");
       toast.success("✅ Product approved and published!");

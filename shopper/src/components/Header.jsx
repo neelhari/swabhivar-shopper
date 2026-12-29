@@ -412,15 +412,16 @@ export function Header({ variant = 'default', title, showShare = false }) {
 
         {!isHome && <div className="h-[105px]" />}
         <header className={`${isHome ? 'relative' : 'fixed top-0 left-0 z-50'} w-full bg-white shadow-sm flex flex-col`}>
-          {/* Top Row: Location & Refer */}
-          <div className="w-full bg-[#0b162c]">
-            <div className="flex items-center justify-between px-4 py-2.5 max-w-lg mx-auto">
-              <div className="flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-brand-navy" />
-                <span className="text-[12px] text-white font-medium">Deliver to Hyderabad 500081</span>
+          {/* Top Row: Tagline & Refer */}
+          <div className="w-full bg-white border-b border-gray-100">
+            <div className="flex items-center justify-between px-4 py-2 max-w-lg mx-auto">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-[11px] sm:text-[12px] text-[#0b162c] font-bold tracking-tight truncate">
+                  Shop More. Save More. Earn More.
+                </span>
               </div>
-              <Link to="/refer" className="flex items-center gap-1.5 bg-[#f36b21] px-3 py-1 rounded-md shadow-sm animate-pulse">
-                <Gift className="w-3 h-3 text-white" />
+              <Link to="/refer" className="flex items-center gap-1.5 bg-gradient-to-r from-[#e85d2c] to-[#f97316] hover:from-[#d94e1f] hover:to-[#ea580c] px-3 py-1.5 rounded-lg shadow-sm shrink-0 transition-all active:scale-95">
+                <Gift className="w-3.5 h-3.5 text-white" />
                 <span className="text-[11px] text-white font-bold tracking-wide">Refer & Earn</span>
               </Link>
             </div>
@@ -430,79 +431,43 @@ export function Header({ variant = 'default', title, showShare = false }) {
           <div className="w-full relative bg-white border-b border-gray-100">
             <div className="max-w-lg mx-auto flex items-center justify-between relative">
               {/* Logo Area */}
-              <div className="flex-1 pl-3 pr-4 py-2 z-10 relative">
+              <div className="flex-1 pl-3 pr-4 py-1.5 z-10 relative">
                 <Link to="/">
-                  <img src={logo} alt="Logo" className="h-16 sm:h-20 w-auto object-contain filter drop-shadow-sm" />
+                  <img src={logo} alt="Logo" className="h-14 sm:h-16 w-auto object-contain filter drop-shadow-sm" />
                 </Link>
               </div>
 
               {/* Actions Area */}
-              <div className="flex items-center gap-2 sm:gap-2.5 px-3 py-3 shrink-0 z-10 relative">
+              <div className="flex items-center gap-2 sm:gap-2.5 px-3 py-2.5 shrink-0 z-10 relative">
                 {/* Wallet */}
-                <Link to="/wallet" className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-full hover:bg-gray-100 transition-colors">
-                  <Wallet className="w-4 h-4 text-[#f36b21]" strokeWidth={2} />
-                  <span className="text-[#0b162c] text-xs sm:text-sm font-bold">₹{user?.wallet_balance || 0}</span>
+                <Link to="/wallet" className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 rounded-full hover:bg-gray-50 transition-colors shadow-2xs">
+                  <Wallet className="w-4 h-4 text-[#e85d2c]" strokeWidth={2} />
+                  <span className="text-[#0b162c] text-xs font-bold">Wallet: ₹{user?.wallet_balance || 0}</span>
                 </Link>
 
                 {/* Cart icon */}
                 <button
                   onClick={() => navigate('/cart')}
-                  className="relative p-2 rounded-full border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors"
+                  className="relative p-2 rounded-full border border-gray-200 bg-white hover:bg-gray-50 transition-colors"
                 >
                   <ShoppingCart className="w-4 h-4 text-[#0b162c]" />
                   {cartCount > 0 && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#f36b21] rounded-full text-white text-[9px] font-black flex items-center justify-center">
+                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#e85d2c] rounded-full text-white text-[9px] font-black flex items-center justify-center">
                       {cartCount > 9 ? '9+' : cartCount}
                     </span>
                   )}
                 </button>
 
-                {/* Search button */}
-                <button
-                  onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
-                  className="relative p-2 rounded-full border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors"
-                >
-                  <Search className="w-4 h-4 text-[#0b162c]" />
-                </button>
-
                 {/* Menu button */}
                 <button
                   onClick={() => setMenuOpen(true)}
-                  className="relative p-2 rounded-full border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors"
+                  className="relative p-2 rounded-full border border-gray-200 bg-white hover:bg-gray-50 transition-colors"
                 >
                   <Menu className="w-4 h-4 text-[#0b162c]" />
                 </button>
               </div>
             </div>
           </div>
-
-          {/* Mobile Search Bar Toggle */}
-          <AnimatePresence>
-            {mobileSearchOpen && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                className="w-full bg-white border-t border-gray-100 px-4 pb-3 pt-1 overflow-hidden shadow-sm"
-              >
-                <div className="relative w-full max-w-lg mx-auto">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input
-                    type="text"
-                    placeholder="Search products..."
-                    autoFocus
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && e.target.value.trim()) {
-                        setMobileSearchOpen(false);
-                        navigate(`/category/all?search=${encodeURIComponent(e.target.value.trim())}`);
-                      }
-                    }}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-full py-2 pl-9 pr-4 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#0b162c] focus:bg-white transition-all"
-                  />
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </header>
       </div>
 
@@ -642,23 +607,32 @@ export function Header({ variant = 'default', title, showShare = false }) {
                   );
                 })}
 
-                {/* Categories */}
-                {categories.length > 0 && (
-                  <>
-                    <p className="text-white/30 text-[9px] font-black tracking-[0.2em] uppercase mt-4 mb-2 px-3">Categories</p>
-                    {categories.slice(0, 6).map(cat => (
-                      <button key={cat.id}
-                        onClick={() => { navigate(`/category/${cat.slug || cat.id}`); setMenuOpen(false); }}
-                        className="w-full flex items-center gap-3.5 px-3 py-2.5 rounded-xl hover:bg-white/[0.06] transition-colors text-left group mb-0.5">
-                        <div className="w-8 h-8 rounded-xl bg-white/[0.07] flex items-center justify-center shrink-0 group-hover:bg-white/[0.12] transition-colors">
-                          <Tag className="w-4 h-4 text-white/70" />
-                        </div>
-                        <span className="text-white/70 font-medium text-[14px] group-hover:text-white transition-colors flex-1">{cat.name}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-white/15 group-hover:text-white/35 transition-colors" />
-                      </button>
-                    ))}
-                  </>
-                )}
+                {/* Categories: Women's Fashion & Men's Fashion Cards */}
+                <div className="mt-4 px-1">
+                  <p className="text-white/40 text-[10px] font-black tracking-[0.2em] uppercase mb-2.5 px-2">Categories</p>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      onClick={() => { navigate('/category/all?gender=Women'); setMenuOpen(false); }}
+                      className="flex items-center justify-between p-3 rounded-2xl bg-gradient-to-br from-pink-500/20 to-rose-500/10 border border-pink-400/25 hover:border-pink-400/50 text-left transition-all"
+                    >
+                      <div>
+                        <span className="text-pink-300 text-xs block mb-0.5">♀</span>
+                        <span className="text-white font-bold text-xs leading-tight block">Women&apos;s<br />Fashion</span>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-white/60 shrink-0" />
+                    </button>
+                    <button
+                      onClick={() => { navigate('/category/all?gender=Men'); setMenuOpen(false); }}
+                      className="flex items-center justify-between p-3 rounded-2xl bg-gradient-to-br from-blue-500/20 to-indigo-500/10 border border-blue-400/25 hover:border-blue-400/50 text-left transition-all"
+                    >
+                      <div>
+                        <span className="text-blue-300 text-xs block mb-0.5">♂</span>
+                        <span className="text-white font-bold text-xs leading-tight block">Men&apos;s<br />Fashion</span>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-white/60 shrink-0" />
+                    </button>
+                  </div>
+                </div>
 
                 {/* Info links */}
                 <p className="text-white/30 text-[9px] font-black tracking-[0.2em] uppercase mt-4 mb-2 px-3">Info</p>
@@ -692,8 +666,8 @@ export function Header({ variant = 'default', title, showShare = false }) {
                     <LogOut className="w-4 h-4" /> Sign Out
                   </button>
                 ) : null}
-                <p className="text-white/20 text-[10px] text-center font-medium">
-                  © 2026 SWABHIVAR · Crafted with ♥
+                <p className="text-white/60 text-[11px] text-center font-medium">
+                  © 2026 SWABHIVAR Shopper | Crafted with 💛
                 </p>
               </div>
             </motion.div>

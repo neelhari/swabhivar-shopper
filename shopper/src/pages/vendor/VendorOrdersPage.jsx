@@ -574,11 +574,15 @@ export function VendorOrdersPage() {
                           <td className="px-6 py-4">
                             {isDispatched ? (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                <Truck className="w-3.5 h-3.5" /> Dispatched
+                                <Truck className="w-3.5 h-3.5" /> {order.shipment?.awb_code ? 'Dispatched / Shipped (Shiprocket)' : 'Waiting for Pickup'}
+                              </span>
+                            ) : String(order.status || '').toLowerCase() === 'cancelled' ? (
+                              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200">
+                                Cancelled
                               </span>
                             ) : (
                               <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                Ready to Dispatch
+                                Pending (24h window)
                               </span>
                             )}
                           </td>
@@ -589,19 +593,38 @@ export function VendorOrdersPage() {
                           </td>
                           <td className="px-6 py-4 text-right">
                             <div className="flex items-center justify-end gap-2">
-                              {order.can_dispatch && (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDispatchOrder(order);
-                                  }}
-                                  disabled={dispatchingId === order.id}
-                                  className="px-3 py-1.5 bg-[#fe6603] text-white text-xs font-bold rounded-xl hover:bg-orange-600 transition shadow-2xs flex items-center gap-1 disabled:opacity-50"
-                                >
-                                  <Truck className="w-3.5 h-3.5" />
-                                  <span>{dispatchingId === order.id ? 'Dispatching...' : 'Dispatch'}</span>
-                                </button>
-                              )}
+                              {(() => {
+                                const st = String(order.status || 'pending').toLowerCase();
+                                const lockedCancel = isDispatched || st === 'shipped' || st === 'delivered' || st === 'cancelled';
+                                const lockedDispatch = st === 'cancelled' || isDispatched || st === 'delivered';
+                                return (
+                                  <>
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (confirm('Cancel this order? This action cannot be undone by vendor.')) {
+                                          updateStatus(order.id, 'cancelled');
+                                        }
+                                      }}
+                                      disabled={lockedCancel}
+                                      className="px-3 py-1.5 bg-red-50 text-red-700 border border-red-200 text-xs font-bold rounded-xl hover:bg-red-100 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                                    >
+                                      Cancel
+                                    </button>
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDispatchOrder(order);
+                                      }}
+                                      disabled={lockedDispatch || dispatchingId === order.id}
+                                      className="px-3 py-1.5 bg-[#fe6603] text-white text-xs font-bold rounded-xl hover:bg-orange-600 transition shadow-2xs flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
+                                    >
+                                      <Truck className="w-3.5 h-3.5" />
+                                      <span>{dispatchingId === order.id ? 'Dispatching...' : 'Dispatch'}</span>
+                                    </button>
+                                  </>
+                                );
+                              })()}
                               <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center transition-colors">
                                 <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${expanded === order.id ? "rotate-180 text-[#012980]" : "text-gray-400"}`} />
                               </div>
@@ -758,17 +781,12 @@ export function VendorOrdersPage() {
                                       <h4 className="font-bold text-gray-900 text-sm pb-2 border-b border-gray-100">Actions</h4>
                                       <div>
                                         <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-1.5">Order Status</p>
-                                        <select 
-                                          value={order.status || 'pending'} 
-                                          onChange={(e) => updateStatus(order.id, e.target.value)}
-                                          className="w-full px-3 py-2 rounded-xl bg-white border border-gray-200 text-gray-900 text-xs font-semibold focus:outline-none focus:border-[#012980]"
-                                        >
-                                          <option value="pending">Pending</option>
-                                          <option value="processing">Processing</option>
-                                          <option value="shipped">Shipped</option>
-                                          <option value="delivered">Delivered</option>
-                                          <option value="cancelled">Cancelled</option>
-                                        </select>
+                                        <div className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-gray-800 text-xs font-bold uppercase">
+                                          {order.status || 'Pending'}
+                                        </div>
+                                        <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5 mt-2 leading-relaxed">
+                                          Need order status changes or additional help? Please contact <strong>Support</strong>. Only Admin can modify order status after selection.
+                                        </p>
                                       </div>
                                       <button 
                                         onClick={(e) => { e.stopPropagation(); printInvoice(order); }} 

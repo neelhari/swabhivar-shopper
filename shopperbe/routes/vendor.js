@@ -250,6 +250,26 @@ router.put('/products/:id', async (req, res) => {
   }
 });
 
+// Quick stock update without triggering re-approval
+router.patch('/products/:id/stock', async (req, res) => {
+  try {
+    const stock = parseInt(req.body.stock, 10);
+    if (isNaN(stock) || stock < 0) {
+      return res.status(400).json({ error: 'Valid non-negative stock is required' });
+    }
+    const result = await pool.query(
+      'UPDATE products SET stock = $1 WHERE id = $2 AND vendor_id = $3 RETURNING id, stock, status',
+      [stock, req.params.id, req.vendorId]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Product not found or unauthorized' });
+    }
+    res.json({ product: result.rows[0], message: 'Stock updated successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.delete('/products/:id', async (req, res) => {
   try {
     const check = await pool.query('SELECT id FROM products WHERE id=$1 AND vendor_id=$2', [req.params.id, req.vendorId]);
@@ -901,6 +921,33 @@ router.get('/referrals', async (req, res) => {
     });
   } catch (err) {
     console.error('Vendor referrals endpoint error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Separate Vendor Referral Payout Request -> goes to Admin Referral Payouts (never Vendor Settlements)
+router.post('/referrals/payout-request', async (req, res) => {
+  try {
+    const amount = parseFloat(req.body.amount);
+    if (!amount || amount <= 0) {
+      return res.status(400).json({ error: 'Valid payout amount is required' });
+    }
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS referral_payout_requests (
+        id SERIAL PRIMARY KEY,
+        vendor_id INTEGER,
+        user_id INTEGER,
+        amount NUMERIC(10,2) NOT NULL,
+        status VARCHAR(32) DEFAULT 'pending',
+        created_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+    const result = await pool.query(
+      `INSERT INTO referral_payout_requests (vendor_id, amount, status) VALUES ($1, $2, 'pending') RETURNING *`,
+      [req.vendorId, amount]
+    );
+    res.json({ request: result.rows[0], message: 'Referral payout request sent to Admin Referral Payouts.' });
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });

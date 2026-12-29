@@ -409,7 +409,7 @@ export function AdminReturnsPage() {
                       <th className="py-3 px-4">Order</th>
                       <th className="py-3 px-4">Customer</th>
                       <th className="py-3 px-4">Payment Mode</th>
-                      <th className="py-3 px-4">Amount</th>
+                      <th className="py-3 px-4">Refund Breakdown (Excl. Delivery, -4%)</th>
                       <th className="py-3 px-4">Vendor Wallet</th>
                       <th className="py-3 px-4">Customer Refund</th>
                       <th className="py-3 px-4 text-right">Action</th>
@@ -418,7 +418,13 @@ export function AdminReturnsPage() {
                   <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
                     {cancelledOrders
                       .filter(o => cancelledFilter === 'ALL' || o.payment_category === cancelledFilter)
-                      .map(o => (
+                      .map(o => {
+                        const grossPaid = parseFloat(o.total || 0);
+                        const deliveryAmt = parseFloat(o.delivery_charge || o.shipping_fee || 0);
+                        const productBase = Math.max(0, grossPaid - deliveryAmt);
+                        const deduction4 = Number((productBase * 0.04).toFixed(2));
+                        const netRefund = Number(Math.max(0, productBase - deduction4).toFixed(2));
+                        return (
                         <tr key={o.id} className="hover:bg-slate-50/60">
                           <td className="py-3 px-4">
                             <div className="font-bold text-slate-900 font-mono">{o.order_number}</div>
@@ -439,7 +445,12 @@ export function AdminReturnsPage() {
                               </span>
                             )}
                           </td>
-                          <td className="py-3 px-4 font-bold text-slate-900">₹{parseFloat(o.total || 0).toLocaleString()}</td>
+                          <td className="py-3 px-4">
+                            <div className="font-extrabold text-slate-900">Net: ₹{netRefund.toLocaleString('en-IN')}</div>
+                            <div className="text-[10px] text-slate-500">
+                              Paid: ₹{grossPaid} | Deliv: -₹{deliveryAmt} | 4%: -₹{deduction4}
+                            </div>
+                          </td>
                           <td className="py-3 px-4">
                             {parseFloat(o.vendor_credited_amount || 0) === 0 ? (
                               <span className="text-[10px] text-slate-500">Not Credited</span>
@@ -451,29 +462,33 @@ export function AdminReturnsPage() {
                           </td>
                           <td className="py-3 px-4">
                             {o.payment_category === 'cod' ? (
-                              <span className="text-[10px] text-slate-400">No Refund Needed</span>
+                              <span className="text-[10px] text-slate-400">Prepaid Only</span>
                             ) : o.customer_refund_status === 'refunded' ? (
                               <div>
                                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-800">Refunded</span>
                                 {o.customer_refund_utr && <div className="text-[10px] text-slate-500 mt-0.5 font-mono">UTR: {o.customer_refund_utr}</div>}
                               </div>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Refund Pending</span>
+                              <div>
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Refund Pending</span>
+                                <div className="text-[10px] text-slate-400 mt-0.5">Credited in 1–7 days</div>
+                              </div>
                             )}
                           </td>
                           <td className="py-3 px-4 text-right">
                             {o.payment_category === 'online' && o.customer_refund_status !== 'refunded' && (
                               <button
-                                onClick={() => handleMarkCancelledRefunded(o)}
+                                onClick={() => handleMarkCancelledRefunded({ ...o, total: netRefund })}
                                 disabled={refundingOrderId === o.id}
                                 className="px-3 py-1.5 rounded-lg bg-[#036e26] hover:bg-[#025a1f] text-white text-[11px] font-bold disabled:opacity-50"
                               >
-                                {refundingOrderId === o.id ? 'Saving...' : 'Mark Refunded'}
+                                {refundingOrderId === o.id ? 'Paying...' : `Pay ₹${netRefund}`}
                               </button>
                             )}
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                   </tbody>
                 </table>
               </div>
@@ -1024,24 +1039,53 @@ export function AdminReturnsPage() {
               </select>
             </div>
 
-            {/* Approved Refund Amount (when Approving) */}
-            {['Return Approved', 'Refund Processing', 'Refund Completed'].includes(newStatus) && (
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Approved Refund Amount (₹) *</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  placeholder="Approved amount"
-                  value={approvedRefundAmount}
-                  onChange={(e) => setApprovedRefundAmount(e.target.value)}
-                  className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold"
-                  required
-                />
-                <span className="text-[10px] text-slate-500 mt-1 block">
-                  Eligible refundable limit: ₹{parseFloat(selectedReturn.max_refundable_amount || selectedReturn.refund_amount || 0).toFixed(2)}
-                </span>
-              </div>
-            )}
+            {/* Return Refund Breakdown (First Delivery + Return Delivery + 8% Deduction) */}
+            {['Return Approved', 'Refund Processing', 'Refund Completed'].includes(newStatus) && (() => {
+              const orderPaid = parseFloat(selectedReturn.max_refundable_amount || selectedReturn.refund_amount || selectedReturn.order_total || 0);
+              const firstDelivery = parseFloat(selectedReturn.first_delivery_charge || selectedReturn.shipping_fee || 0);
+              const returnDelivery = parseFloat(selectedReturn.return_delivery_charge || firstDelivery || 0);
+              const deduction8 = Number((orderPaid * 0.08).toFixed(2));
+              const finalReturnRefund = Number(Math.max(0, orderPaid - firstDelivery - returnDelivery - deduction8).toFixed(2));
+              return (
+                <div className="space-y-3">
+                  <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl text-xs space-y-1">
+                    <p className="font-extrabold text-[#012980]">Returned Order Refund Calculation</p>
+                    <div className="flex justify-between text-slate-700"><span>Order Amount:</span><span>₹{orderPaid.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-slate-600"><span>First Delivery Charge (Deducted):</span><span>-₹{firstDelivery.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-slate-600"><span>Return Delivery Charge (Deducted):</span><span>-₹{returnDelivery.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-slate-600"><span>8% Platform Deduction:</span><span>-₹{deduction8.toFixed(2)}</span></div>
+                    <div className="flex justify-between font-extrabold text-emerald-700 border-t border-blue-200 pt-1">
+                      <span>Final Refund Amount:</span><span>₹{finalReturnRefund.toFixed(2)}</span>
+                    </div>
+                    <p className="text-[10px] text-slate-500 pt-0.5">Note: Refund will be credited to the customer within 1–7 days.</p>
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Approved Refund Amount (₹) *</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        step="0.01"
+                        placeholder="Approved amount"
+                        value={approvedRefundAmount}
+                        onChange={(e) => setApprovedRefundAmount(e.target.value)}
+                        className="flex-1 p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setApprovedRefundAmount(String(finalReturnRefund));
+                          setRefundAmount(String(finalReturnRefund));
+                        }}
+                        className="px-3 py-2 bg-[#012980] text-white text-xs font-bold rounded-xl shrink-0"
+                      >
+                        Apply ₹{finalReturnRefund}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Mandatory Rejection Reason */}
             {newStatus === 'Return Rejected' && (

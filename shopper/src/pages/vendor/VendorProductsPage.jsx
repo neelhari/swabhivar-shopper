@@ -23,6 +23,40 @@ export function VendorProductsPage() {
   const [activeTab, setActiveTab] = useState('active'); // 'active' | 'archived'
   const [activeCount, setActiveCount] = useState(0);
   const [archivedCount, setArchivedCount] = useState(0);
+  const [stockDrafts, setStockDrafts] = useState({});
+  const [savingStockId, setSavingStockId] = useState(null);
+
+  const handleQuickStockUpdate = async (product) => {
+    const raw = stockDrafts[product.id];
+    const nextStock = Number(raw !== undefined ? raw : product.stock ?? 0);
+    if (isNaN(nextStock) || nextStock < 0) {
+      toast.error('Please enter a valid stock count');
+      return;
+    }
+    setSavingStockId(product.id);
+    try {
+      const token = localStorage.getItem('vendor_token');
+      const res = await fetch(`${BACKEND_URL}/vendor/products/${product.id}/stock`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ stock: nextStock })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success('Stock updated directly without re-approval!');
+        setProducts(prev => prev.map(p => p.id === product.id ? { ...p, stock: nextStock } : p));
+      } else {
+        toast.error(data.error || 'Failed to update stock');
+      }
+    } catch {
+      toast.error('Network error updating stock');
+    } finally {
+      setSavingStockId(null);
+    }
+  };
 
   const fetchProducts = async (tab = activeTab) => {
     try {
@@ -250,6 +284,28 @@ export function VendorProductsPage() {
                   )}
                 </div>
               </div>
+
+              {/* Quick Stock Update (no re-approval required) */}
+              {status !== 'archived' && (
+                <div className="px-5 py-2.5 bg-blue-50/40 border-t border-gray-100 flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-gray-600 shrink-0">Stock:</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={stockDrafts[product.id] !== undefined ? stockDrafts[product.id] : (product.stock ?? 0)}
+                    onChange={(e) => setStockDrafts(prev => ({ ...prev, [product.id]: e.target.value }))}
+                    className="w-20 px-2 py-1 text-xs font-bold text-gray-900 bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#012980]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleQuickStockUpdate(product)}
+                    disabled={savingStockId === product.id}
+                    className="ml-auto px-3 py-1 bg-[#012980] hover:bg-blue-900 text-white text-[11px] font-bold rounded-lg transition-colors disabled:opacity-50"
+                  >
+                    {savingStockId === product.id ? 'Saving...' : 'Update Stock'}
+                  </button>
+                </div>
+              )}
 
               {/* Actions */}
               <div className="px-5 py-4 bg-gray-50/50 border-t border-gray-100 flex gap-3">

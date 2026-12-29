@@ -168,10 +168,10 @@ export function VendorWalletPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
             <Wallet className="w-7 h-7 text-[#fe6603]" />
-            <span>Virtual Wallet & Earnings</span>
+            <span>My Settlements</span>
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Track order earnings, platform commission deductions, manual payout settlements, and bank details.
+            Product-related earnings, platform commission deductions, settlements, and payout bank details.
           </p>
         </div>
         <button
@@ -182,6 +182,14 @@ export function VendorWalletPage() {
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>Refresh</span>
         </button>
+      </div>
+
+      {/* Payout Timeline Note */}
+      <div className="bg-blue-50/80 border border-blue-200 rounded-xl p-4 text-blue-950 text-xs flex items-start gap-3 shadow-2xs">
+        <Clock className="w-4 h-4 text-[#012980] shrink-0 mt-0.5" />
+        <p className="leading-relaxed font-medium">
+          Your payout amount will be credited to your Wallet / Bank Account within 1–7 days after successful delivery and completion of the applicable return period.
+        </p>
       </div>
 
       {/* Outstanding Debt Notice (if applicable) */}
