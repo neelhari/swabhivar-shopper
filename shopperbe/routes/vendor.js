@@ -91,28 +91,15 @@ router.get('/products', async (req, res) => {
     const activeCount = countsRes.rows[0]?.active_count || 0;
     const archivedCount = countsRes.rows[0]?.archived_count || 0;
 
-    const subRes = await pool.query('SELECT features FROM vendor_subscriptions WHERE vendor_id = $1 AND expires_at > NOW() ORDER BY created_at DESC LIMIT 1', [req.vendorId]);
-    let maxProducts = 10; // Default limit for free/no sub
-    let isUnlimited = false;
-
-    if (subRes.rows.length > 0) {
-      const features = typeof subRes.rows[0].features === 'string' ? JSON.parse(subRes.rows[0].features) : (subRes.rows[0].features || {});
-      if (features.product_limit === -1 || String(features.product_limit).toLowerCase() === 'unlimited') {
-        isUnlimited = true;
-      } else {
-        maxProducts = parseInt(features.product_limit) || maxProducts;
-      }
-    }
-
     res.json({
       products: pricingService.formatProductsList(products),
       activeCount,
       archivedCount,
       subscriptionStats: {
         added: activeCount,
-        max: maxProducts,
-        isUnlimited,
-        remaining: isUnlimited ? 'Unlimited' : Math.max(0, maxProducts - activeCount)
+        max: -1,
+        isUnlimited: true,
+        remaining: 'Unlimited'
       }
     });
   } catch (err) {
@@ -134,35 +121,6 @@ router.post('/products', async (req, res) => {
   const { name, slug, short_description, description, category, image_url, images, custom_attributes, variants, gender, price, mrp, stock, brand, sku, weight, length, width, height } = req.body;
 
   try {
-    // Enforce subscription product limit
-    const subRes = await pool.query(
-      'SELECT features FROM vendor_subscriptions WHERE vendor_id=$1 ORDER BY created_at DESC LIMIT 1',
-      [req.vendorId]
-    );
-    const productLimit = subRes.rows[0]?.features?.product_limit;
-    if (productLimit) {
-      const limit = parseInt(productLimit, 10);
-      if (!isNaN(limit)) {
-        const countRes = await pool.query("SELECT COUNT(*) FROM products WHERE vendor_id=$1 AND (is_deleted IS NULL OR is_deleted = false) AND (status IS NULL OR status != 'archived')", [req.vendorId]);
-        const count = parseInt(countRes.rows[0].count, 10);
-        if (count >= limit) {
-          return res.status(403).json({ error: `You have reached your subscription limit of ${limit} products.` });
-        }
-      }
-    }
-
-    // Check Category restriction
-    const vendorRes = await pool.query('SELECT selected_categories FROM vendors WHERE id=$1', [req.vendorId]);
-    const selectedCats = vendorRes.rows[0]?.selected_categories || [];
-    const categoryLimit = subRes.rows[0]?.features?.category_limit;
-
-    // If a limit is present in subscription, they must have it in selected_categories
-    if (categoryLimit && !isNaN(parseInt(categoryLimit, 10))) {
-      if (!selectedCats.includes(category)) {
-        return res.status(403).json({ error: `Category '${category}' is not in your allowed selected categories.` });
-      }
-    }
-
     let attrs = custom_attributes || {};
     if (typeof attrs === 'string') {
       try { attrs = JSON.parse(attrs); } catch (e) { attrs = {}; }
@@ -209,21 +167,6 @@ router.put('/products/:id', async (req, res) => {
     // Ensure product belongs to vendor
     const check = await pool.query('SELECT id FROM products WHERE id=$1 AND vendor_id=$2', [req.params.id, req.vendorId]);
     if (check.rows.length === 0) return res.status(403).json({ error: 'Not authorized or product not found' });
-
-    // Check Category restriction
-    const subRes = await pool.query(
-      'SELECT features FROM vendor_subscriptions WHERE vendor_id=$1 ORDER BY created_at DESC LIMIT 1',
-      [req.vendorId]
-    );
-    const vendorRes = await pool.query('SELECT selected_categories FROM vendors WHERE id=$1', [req.vendorId]);
-    const selectedCats = vendorRes.rows[0]?.selected_categories || [];
-    const categoryLimit = subRes.rows[0]?.features?.category_limit;
-
-    if (categoryLimit && !isNaN(parseInt(categoryLimit, 10))) {
-      if (!selectedCats.includes(category)) {
-        return res.status(403).json({ error: `Category '${category}' is not in your allowed selected categories.` });
-      }
-    }
 
     let attrs = custom_attributes || {};
     if (typeof attrs === 'string') {

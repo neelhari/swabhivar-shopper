@@ -397,38 +397,38 @@ export function VendorOrdersPage() {
                       </p>
                     </div>
 
-                    {/* Primary Mobile Action Buttons */}
+                    {/* Primary Mobile Action Buttons: Cancel & Dispatch only */}
                     <div className="flex items-center gap-2 pt-1">
-                      {order.can_dispatch ? (
-                        <button
-                          onClick={() => handleDispatchOrder(order)}
-                          disabled={dispatchingId === order.id}
-                          className="flex-1 py-2.5 px-4 bg-gradient-to-r from-[#fe6603] to-[#e55c02] text-white text-xs font-bold rounded-xl shadow-xs hover:shadow-md transition-all flex items-center justify-center gap-1.5 active:scale-[0.98] disabled:opacity-50"
-                        >
-                          {dispatchingId === order.id ? (
-                            <>
-                              <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                              <span>Dispatching...</span>
-                            </>
-                          ) : (
-                            <>
+                      {(() => {
+                        const st = String(order.status || 'pending').toLowerCase();
+                        const lockedCancel = isDispatched || st === 'shipped' || st === 'delivered' || st === 'cancelled';
+                        const lockedDispatch = st === 'cancelled' || isDispatched || st === 'delivered';
+                        return (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (confirm('Cancel this order? This action cannot be undone by vendor.')) {
+                                  updateStatus(order.id, 'cancelled');
+                                }
+                              }}
+                              disabled={lockedCancel}
+                              className="py-2.5 px-3 bg-red-50 text-red-700 border border-red-200 text-xs font-bold rounded-xl hover:bg-red-100 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDispatchOrder(order)}
+                              disabled={lockedDispatch || dispatchingId === order.id}
+                              className="flex-1 py-2.5 px-3 bg-gradient-to-r from-[#fe6603] to-[#e55c02] text-white text-xs font-bold rounded-xl shadow-xs hover:shadow-md transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
                               <Truck className="w-3.5 h-3.5" />
-                              <span>Dispatch via Shiprocket</span>
-                            </>
-                          )}
-                        </button>
-                      ) : isDispatched && order.shipment?.tracking_url ? (
-                        <a
-                          href={order.shipment.tracking_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex-1 py-2.5 px-4 bg-emerald-600 text-white text-xs font-bold rounded-xl shadow-xs hover:bg-emerald-700 transition flex items-center justify-center gap-1.5"
-                        >
-                          <Truck className="w-3.5 h-3.5" />
-                          <span>Track Shipment</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      ) : null}
+                              <span>{dispatchingId === order.id ? 'Dispatching...' : 'Dispatch'}</span>
+                            </button>
+                          </>
+                        );
+                      })()}
 
                       <button
                         onClick={() => setExpanded(isExpanded ? null : order.id)}
@@ -496,22 +496,24 @@ export function VendorOrdersPage() {
                           </div>
                         </div>
 
-                        {/* Status Update & Invoice Button */}
+                        {/* Read-only Status + Support & Invoice Buttons */}
                         <div className="bg-gray-50 p-3.5 rounded-xl border border-gray-200/80 space-y-2.5">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold text-gray-700">Update Order Status:</span>
-                            <select 
-                              value={order.status || 'pending'} 
-                              onChange={(e) => updateStatus(order.id, e.target.value)}
-                              className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-gray-900 text-xs font-semibold focus:outline-none focus:border-[#012980]"
-                            >
-                              <option value="pending">Pending</option>
-                              <option value="processing">Processing</option>
-                              <option value="shipped">Shipped</option>
-                              <option value="delivered">Delivered</option>
-                              <option value="cancelled">Cancelled</option>
-                            </select>
+                            <span className="text-[11px] font-bold text-gray-700">Order Status:</span>
+                            <span className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-gray-900 text-xs font-bold uppercase">
+                              {order.status || 'Pending'}
+                            </span>
                           </div>
+                          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                            Need changes after Cancel/Dispatch? Contact Support below.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => navigate('/vendor/support')}
+                            className="w-full py-2 px-3 bg-blue-50 text-[#012980] border border-blue-200 rounded-lg text-xs font-bold hover:bg-blue-100 transition flex items-center justify-center gap-1.5"
+                          >
+                            <span>Contact Support</span>
+                          </button>
                           <button
                             onClick={() => printInvoice(order)}
                             className="w-full py-2 px-3 bg-gray-900 text-white rounded-lg text-xs font-bold hover:bg-gray-800 transition flex items-center justify-center gap-1.5 shadow-2xs"
@@ -788,6 +790,13 @@ export function VendorOrdersPage() {
                                           Need order status changes or additional help? Please contact <strong>Support</strong>. Only Admin can modify order status after selection.
                                         </p>
                                       </div>
+                                      <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); navigate('/vendor/support'); }}
+                                        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-50 text-[#012980] border border-blue-200 rounded-xl text-xs font-bold hover:bg-blue-100 transition"
+                                      >
+                                        <span>Contact Support</span>
+                                      </button>
                                       <button 
                                         onClick={(e) => { e.stopPropagation(); printInvoice(order); }} 
                                         className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-900 text-white rounded-xl text-xs font-bold hover:bg-gray-800 transition shadow-2xs"

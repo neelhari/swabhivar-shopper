@@ -423,6 +423,16 @@ export function ProductDetailPage() {
             {product.name}
           </h1>
 
+          {/* Vendor Remarks (plain text only, no "Remarks" label) */}
+          {(() => {
+            const pAttrs = typeof product.custom_attributes === 'string'
+              ? (() => { try { return JSON.parse(product.custom_attributes); } catch { return {}; } })()
+              : (product.custom_attributes || {});
+            return pAttrs.remarks ? (
+              <p className="text-xs sm:text-sm font-semibold text-gray-600 mb-2">{pAttrs.remarks}</p>
+            ) : null;
+          })()}
+
           {/* Ratings */}
           <div className="flex items-center gap-1.5 mb-3">
             <Star className="w-3.5 h-3.5 fill-yellow-400 text-yellow-400" />

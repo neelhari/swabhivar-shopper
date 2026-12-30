@@ -348,8 +348,8 @@ export function VendorLayout({ children }) {
                   {vendor.email}
                 </p>
                 <div className="mt-1">
-                  <span className="inline-block px-2 py-0.5 bg-orange-100 text-[#fe6603] border border-orange-200 text-[10px] font-extrabold rounded-md uppercase tracking-wider">
-                    {vendor.plan_name || 'Active Plan'}
+                  <span className="inline-block px-2 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold rounded-md uppercase tracking-wider">
+                    Verified Seller
                   </span>
                 </div>
               </div>
@@ -428,15 +428,15 @@ export function VendorLayout({ children }) {
                   <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-gray-600 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
 
-                {/* Profile & Subscription */}
+                {/* Profile & Pickup Address */}
                 <Link
                   to="/vendor/profile"
                   onClick={() => setAccountDrawerOpen(false)}
-                  className="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-50 text-gray-700 transition-colors group"
+                  className="flex items-center gap-2 p-2.5 rounded-xl hover:bg-gray-50 text-gray-700 transition-colors group"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 flex-1">
                     <UserCircle className="w-4 h-4 text-gray-500 group-hover:text-[#fe6603]" />
-                    <span className="text-sm font-semibold">Profile & Subscription</span>
+                    <span className="text-sm font-semibold">Profile &amp; Pickup Address</span>
                   </div>
                   <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-gray-600 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
@@ -489,20 +489,6 @@ export function VendorLayout({ children }) {
                   <span>Home</span>
                 </Link>
 
-                {/* Categories */}
-                <Link
-                  to="/vendor/categories"
-                  onClick={() => setAccountDrawerOpen(false)}
-                  className={`flex items-center gap-2 p-3 rounded-xl border text-xs font-bold transition-all ${
-                    pathname.startsWith('/vendor/categories')
-                      ? 'border-[#fe6603] bg-orange-50/60 text-[#fe6603] shadow-xs'
-                      : 'border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-50'
-                  }`}
-                >
-                  <Layers className="w-4 h-4" />
-                  <span>Categories</span>
-                </Link>
-
                 {/* Products */}
                 <Link
                   to="/vendor/products"
@@ -517,7 +503,7 @@ export function VendorLayout({ children }) {
                   <span>Products</span>
                 </Link>
 
-                {/* Wallet */}
+                {/* Settlements */}
                 <Link
                   to="/vendor/wallet"
                   onClick={() => setAccountDrawerOpen(false)}
@@ -528,7 +514,7 @@ export function VendorLayout({ children }) {
                   }`}
                 >
                   <Wallet className="w-4 h-4" />
-                  <span>Wallet</span>
+                  <span>Settlements</span>
                 </Link>
 
               </div>

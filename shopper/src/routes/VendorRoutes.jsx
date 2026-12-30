@@ -6,7 +6,6 @@ import { VendorSignupPage } from '../pages/vendor/VendorSignupPage';
 import { VendorDashboardPage } from '../pages/vendor/VendorDashboardPage';
 import { VendorProductsPage } from '../pages/vendor/VendorProductsPage';
 import { VendorOrdersPage } from '../pages/vendor/VendorOrdersPage';
-import { VendorCategoriesPage } from '../pages/vendor/VendorCategoriesPage';
 import { VendorWalletPage } from '../pages/vendor/VendorWalletPage';
 import { VendorProfilePage } from '../pages/vendor/VendorProfilePage';
 import { VendorSupportPage } from '../pages/vendor/VendorSupportPage';
@@ -28,7 +27,7 @@ export function VendorSection() {
         <Route path="products/:id/edit" element={<VendorProductFormPage />} />
         <Route path="orders" element={<VendorOrdersPage />} />
         <Route path="returns" element={<VendorReturnsPage />} />
-        <Route path="categories" element={<VendorCategoriesPage />} />
+        <Route path="categories" element={<Navigate to="/vendor/products" replace />} />
         <Route path="wallet" element={<VendorWalletPage />} />
         <Route path="profile" element={<VendorProfilePage />} />
         <Route path="support" element={<VendorSupportPage />} />

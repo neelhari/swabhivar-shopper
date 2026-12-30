@@ -79,8 +79,9 @@ export function VendorProductFormPage() {
     length: '',
     width: '',
     height: '',
-    return_days: 7,
-    return_policy: '7 Days Return',
+    return_days: '',
+    return_policy: '',
+    remarks: '',
   });
 
   // Color-wise variants: [{ color: 'Maroon', images: [...], sizes: [{ size: 'M', measurements: { Bust: '38', Waist: '32' }, stock: 10, price: '', mrp: '' }] }]
@@ -140,8 +141,9 @@ export function VendorProductFormPage() {
           length: p.length || attrs.length || '',
           width: p.width || attrs.width || '',
           height: p.height || attrs.height || '',
-          return_days: isNaN(rDays) ? 7 : rDays,
-          return_policy: p.return_policy || attrs.return_policy || (rDays > 0 ? `${rDays} Days Return` : 'No Return'),
+          return_days: isNaN(rDays) ? '' : rDays,
+          return_policy: p.return_policy || attrs.return_policy || (rDays > 0 ? `${rDays} Days Return` : (rDays === 0 ? 'No Return' : '')),
+          remarks: attrs.remarks || '',
         });
 
         const rawSizes = parseArr(p.sizes);
@@ -335,10 +337,6 @@ export function VendorProductFormPage() {
         toast.error('Please enter Product Name');
         return false;
       }
-      if (!form.description.trim()) {
-        toast.error('Please enter Product Description');
-        return false;
-      }
     }
     if (targetStep === 3) {
       if (!priceNum || priceNum <= 0) {
@@ -354,6 +352,10 @@ export function VendorProductFormPage() {
     if (targetStep === 4) {
       if (!form.shipping_weight || !form.length || !form.width || !form.height) {
         toast.error('Please enter Courier Package Weight and L×W×H dimensions');
+        return false;
+      }
+      if (form.return_days === '' || form.return_days === null || form.return_days === undefined) {
+        toast.error('Please select a Return Policy');
         return false;
       }
     }
@@ -429,6 +431,7 @@ export function VendorProductFormPage() {
           height: form.height,
           return_days: Number(form.return_days || 0),
           return_policy: returnPolicyLabel,
+          remarks: form.remarks.trim(),
           size_chart_url: selectedCategoryObj?.vendor_size_chart_url || selectedCategoryObj?.customer_size_chart_url || '',
         },
       };
@@ -688,12 +691,21 @@ export function VendorProductFormPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Product Description *</label>
+              <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Remarks (e.g. 1 Meter, 2 Meter, Blouse Piece)</label>
+              <input
+                value={form.remarks}
+                onChange={(e) => setField('remarks', e.target.value)}
+                placeholder="e.g. 1 Meter, 2 Meter, Unstitched 0.8m Blouse"
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Product Description (Optional)</label>
               <textarea
                 rows={5}
                 value={form.description}
                 onChange={(e) => setField('description', e.target.value)}
-                placeholder="Describe fabric, work, fit, and care instructions..."
+                placeholder="Describe fabric, work, fit, and care instructions (optional)..."
                 className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-sm"
               />
             </div>
@@ -785,18 +797,22 @@ export function VendorProductFormPage() {
             <div className="space-y-4">
               {variants.map((variant, cIdx) => (
                 <div key={cIdx} className="p-4 rounded-2xl border border-gray-200 bg-gray-50/50 space-y-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 flex-1 max-w-xs">
-                      <span className="text-xs font-bold text-gray-500">Color:</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 flex-1 min-w-[180px]">
+                      <span className="text-xs font-bold text-gray-500 shrink-0">Color *:</span>
                       <input
                         value={variant.color}
                         onChange={(e) => updateColorName(cIdx, e.target.value)}
                         placeholder="e.g. Maroon, Navy Blue"
-                        className="flex-1 px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-sm font-bold"
+                        className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-sm font-bold"
                       />
                     </div>
                     {variants.length > 1 && (
-                      <button type="button" onClick={() => removeColorVariant(cIdx)} className="text-xs font-bold text-red-600 hover:underline">
+                      <button
+                        type="button"
+                        onClick={() => removeColorVariant(cIdx)}
+                        className="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-600 hover:bg-red-100 transition"
+                      >
                         Remove Color
                       </button>
                     )}
@@ -855,17 +871,23 @@ export function VendorProductFormPage() {
                   {/* Manual Size / Measurements & Stock Quantity */}
                   <div>
                     <p className="text-[11px] font-bold text-gray-500 uppercase mb-2">
-                      {sizeConfig.input_type === 'free' ? 'Free Size & Quantity (Stock)' : 'Sizes, Measurements & Quantity (Stock)'}
+                      {sizeConfig.input_type === 'free' ? 'Free Size & Quantity (Stock) *' : 'Sizes, Measurements & Quantity (Stock) *'}
                     </p>
                     <div className="space-y-2 overflow-x-auto">
-                      {variant.sizes.map((sz, sIdx) => (
+                      {(sizeConfig.input_type === 'free' ? variant.sizes.slice(0, 1) : variant.sizes).map((sz, sIdx) => (
                         <div key={sIdx} className="flex flex-wrap items-center gap-2 bg-white p-2.5 rounded-xl border border-gray-200 text-xs">
-                          <input
-                            value={sz.size}
-                            onChange={(e) => updateSizeRow(cIdx, sIdx, { size: e.target.value })}
-                            placeholder="Size (S/M/L)"
-                            className="w-20 px-2.5 py-1.5 rounded-lg border border-gray-200 font-bold"
-                          />
+                          {sizeConfig.input_type === 'free' ? (
+                            <span className="px-3 py-1.5 rounded-lg bg-purple-50 border border-purple-200 text-[#6d28d9] font-extrabold">
+                              Free Size
+                            </span>
+                          ) : (
+                            <input
+                              value={sz.size}
+                              onChange={(e) => updateSizeRow(cIdx, sIdx, { size: e.target.value })}
+                              placeholder="Size (S/M/L)"
+                              className="w-20 px-2.5 py-1.5 rounded-lg border border-gray-200 font-bold"
+                            />
+                          )}
                           {sizeConfig.use_size && sizeConfig.input_type === 'manual' &&
                             sizeConfig.measurement_fields.map((mf) => (
                               <input
@@ -881,7 +903,7 @@ export function VendorProductFormPage() {
                               />
                             ))}
                           <div className="flex items-center gap-1 ml-auto">
-                            <span className="font-bold text-gray-500">Qty:</span>
+                            <span className="font-bold text-gray-500">Qty *:</span>
                             <input
                               type="number"
                               min="0"
@@ -889,7 +911,7 @@ export function VendorProductFormPage() {
                               onChange={(e) => updateSizeRow(cIdx, sIdx, { stock: e.target.value })}
                               className="w-16 px-2 py-1.5 rounded-lg border border-gray-200 font-extrabold text-[#6d28d9]"
                             />
-                            {variant.sizes.length > 1 && (
+                            {sizeConfig.input_type !== 'free' && variant.sizes.length > 1 && (
                               <button type="button" onClick={() => removeSizeRow(cIdx, sIdx)} className="p-1 text-red-500">
                                 <X className="w-3.5 h-3.5" />
                               </button>
@@ -898,13 +920,15 @@ export function VendorProductFormPage() {
                         </div>
                       ))}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => addSizeRow(cIdx)}
-                      className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-[#6d28d9] hover:underline"
-                    >
-                      <Plus className="w-3.5 h-3.5" /> Add Another Size
-                    </button>
+                    {sizeConfig.input_type !== 'free' && (
+                      <button
+                        type="button"
+                        onClick={() => addSizeRow(cIdx)}
+                        className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-[#6d28d9] hover:underline"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Add Another Size
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -990,13 +1014,13 @@ export function VendorProductFormPage() {
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-extrabold text-[#4c1d95] uppercase">Return Policy &amp; Return Days *</p>
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#6d28d9] text-white">
-                  {Number(form.return_days) > 0 ? `${form.return_days} Days Return` : 'No Return (0 Days)'}
+                  {form.return_days === '' ? 'Select Return Days' : (Number(form.return_days) > 0 ? `${form.return_days} Days Return` : 'No Return (0 Days)')}
                 </span>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {RETURN_DAY_PRESETS.map((opt) => {
-                  const selected = Number(form.return_days) === opt.days;
+                  const selected = form.return_days !== '' && Number(form.return_days) === opt.days;
                   return (
                     <button
                       key={opt.days}
