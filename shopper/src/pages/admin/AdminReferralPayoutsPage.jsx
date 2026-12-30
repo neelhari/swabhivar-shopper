@@ -9,8 +9,8 @@ import api from "../../utils/api";
 import { ReferralDetailsDrawer } from "../../components/admin/ReferralDetailsDrawer";
 
 export function AdminReferralPayoutsPage() {
-  // Navigation / Views: 'dashboard' (Referrals) | 'payouts' (Bank Requests)
-  const [activeMainTab, setActiveMainTab] = useState('dashboard');
+  // Navigation / Views: 'payouts' (Pending Requests first) | 'dashboard' (Referrals)
+  const [activeMainTab, setActiveMainTab] = useState('payouts');
 
   // Filters
   const [searchTerm, setSearchTerm] = useState("");
@@ -220,18 +220,8 @@ export function AdminReferralPayoutsPage() {
           <p className="text-sm text-gray-500 mt-0.5">Configure reward percentages, track referrals, and process withdrawals.</p>
         </div>
 
-        {/* Navigation Tabs */}
+        {/* Navigation Tabs (Pending Requests first so Admin sees every waiting request right away) */}
         <div className="flex items-center bg-gray-100 p-1 rounded-xl self-start sm:self-auto border border-gray-200/60">
-          <button
-            onClick={() => setActiveMainTab('dashboard')}
-            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              activeMainTab === 'dashboard' 
-                ? 'bg-white text-gray-900 shadow-sm' 
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            Referral Dashboard
-          </button>
           <button
             onClick={() => setActiveMainTab('payouts')}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
@@ -240,10 +230,22 @@ export function AdminReferralPayoutsPage() {
                 : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            Bank Payout Requests
+            Pending Payout Requests
             {payouts.filter(p => p.status === 'pending').length > 0 && (
-              <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+              <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-extrabold">
+                {payouts.filter(p => p.status === 'pending').length}
+              </span>
             )}
+          </button>
+          <button
+            onClick={() => setActiveMainTab('dashboard')}
+            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              activeMainTab === 'dashboard' 
+                ? 'bg-white text-gray-900 shadow-sm' 
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            Referral Overview
           </button>
         </div>
       </div>
@@ -541,9 +543,12 @@ export function AdminReferralPayoutsPage() {
         </div>
       )}
 
-      {/* VIEW B: BANK PAYOUT REQUESTS (Preserving Image 1 features) */}
+      {/* VIEW B: BANK PAYOUT REQUESTS */}
       {activeMainTab === 'payouts' && (
         <div className="space-y-6">
+          <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-4 text-xs text-blue-950">
+            <strong>How to Pay:</strong> Transfer the requested amount via your Bank / UPI / Razorpay to the user&apos;s bank details shown below, then click <strong>Pay</strong> to mark it settled. (Only return-completed referral rewards can be requested.)
+          </div>
           {/* Payout Filters */}
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">

@@ -146,15 +146,22 @@ export function ReferralView({ mode = 'auto' }) {
     }
     setRedeeming(true);
     try {
-      const token = localStorage.getItem('vendor_token');
-      const res = await api.post(
-        '/vendor/referrals/payout-request',
-        { amount: amt },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      toast.success(res.data?.message || 'Referral payout request submitted to Admin Referral Payouts!');
-      setRedeemAmount('');
-      fetchVendorReferralData();
+      if (activeRole === 'vendor') {
+        const token = localStorage.getItem('vendor_token');
+        const res = await api.post(
+          '/vendor/referrals/payout-request',
+          { amount: amt },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        toast.success(res.data?.message || 'Referral payout request submitted to Admin Refer & Earn Payouts!');
+        setRedeemAmount('');
+        fetchVendorReferralData();
+      } else {
+        const res = await api.post('/auth/referrals/payout-request', { amount: amt });
+        toast.success(res.data?.message || 'Referral payout request submitted to Admin Refer & Earn Payouts!');
+        setRedeemAmount('');
+        fetchCustomerReferralData();
+      }
     } catch (err) {
       toast.error(err?.response?.data?.error || 'Could not submit referral payout request');
     } finally {
@@ -301,47 +308,45 @@ export function ReferralView({ mode = 'auto' }) {
             </div>
           </div>
 
-          {/* Separate Vendor Referral Wallet (Redeem to Bank -> Admin Referral Payouts) */}
-          {activeRole === 'vendor' && (
-            <div className="bg-white p-5 rounded-2xl border border-orange-200/80 shadow-sm flex flex-col justify-between gap-3">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-extrabold text-gray-900 text-base">Referral Wallet (Separate)</h3>
-                  <span className="text-[10px] font-bold uppercase tracking-wider bg-orange-50 text-[#e85d2c] border border-orange-200 px-2.5 py-0.5 rounded-full">
-                    Not Mixed With Settlements
-                  </span>
-                </div>
-                <p className="text-xs text-gray-500 mt-1">
-                  Raise a payout request once orders finish their return period. Requests go to Admin Referral Payouts for payment.
-                </p>
-                <div className="flex flex-wrap gap-3 mt-2 text-xs">
-                  <span className="font-bold text-emerald-700">Eligible to Request: ₹{availableToRedeem.toLocaleString('en-IN')}</span>
-                  {(metrics.pending_referral_rewards || 0) > 0 && (
-                    <span className="font-semibold text-amber-700">In Return Hold: ₹{(metrics.pending_referral_rewards || 0).toLocaleString('en-IN')}</span>
-                  )}
-                </div>
+          {/* Separate Refer & Earn Wallet (For Both Vendors & Customers -> Admin Refer & Earn Payouts) */}
+          <div className="bg-white p-5 rounded-2xl border border-orange-200/80 shadow-sm flex flex-col justify-between gap-3">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-extrabold text-gray-900 text-base">My Refer &amp; Earn Wallet</h3>
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-orange-50 text-[#e85d2c] border border-orange-200 px-2.5 py-0.5 rounded-full">
+                  Separate From Sale Settlements
+                </span>
               </div>
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="number"
-                  min="1"
-                  max={availableToRedeem}
-                  placeholder={`Eligible: ₹${availableToRedeem}`}
-                  value={redeemAmount}
-                  onChange={(e) => setRedeemAmount(e.target.value)}
-                  className="flex-1 px-3 py-2 text-sm font-bold border border-gray-200 rounded-xl focus:outline-none focus:border-[#012980]"
-                />
-                <button
-                  type="button"
-                  onClick={handleRedeemReferral}
-                  disabled={redeeming || availableToRedeem <= 0}
-                  className="px-4 py-2 bg-[#036e26] hover:bg-[#025a1f] text-white text-xs font-bold rounded-xl transition disabled:opacity-50 shrink-0"
-                >
-                  {redeeming ? 'Requesting...' : 'Raise Payout Request'}
-                </button>
+              <p className="text-xs text-gray-500 mt-1">
+                Raise a payout request once orders complete their delivery &amp; return period. Admin will pay to your bank account.
+              </p>
+              <div className="flex flex-wrap gap-3 mt-2 text-xs">
+                <span className="font-bold text-emerald-700">Eligible to Request: ₹{availableToRedeem.toLocaleString('en-IN')}</span>
+                {(metrics.pending_referral_rewards || 0) > 0 && (
+                  <span className="font-semibold text-amber-700">In Return Hold: ₹{(metrics.pending_referral_rewards || 0).toLocaleString('en-IN')}</span>
+                )}
               </div>
             </div>
-          )}
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                type="number"
+                min="1"
+                max={availableToRedeem}
+                placeholder={`Eligible: ₹${availableToRedeem}`}
+                value={redeemAmount}
+                onChange={(e) => setRedeemAmount(e.target.value)}
+                className="flex-1 px-3 py-2 text-sm font-bold border border-gray-200 rounded-xl focus:outline-none focus:border-[#012980]"
+              />
+              <button
+                type="button"
+                onClick={handleRedeemReferral}
+                disabled={redeeming || availableToRedeem <= 0}
+                className="px-4 py-2 bg-[#036e26] hover:bg-[#025a1f] text-white text-xs font-bold rounded-xl transition disabled:opacity-50 shrink-0"
+              >
+                {redeeming ? 'Requesting...' : 'Raise Payout Request'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

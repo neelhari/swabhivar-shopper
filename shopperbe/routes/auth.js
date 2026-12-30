@@ -1114,10 +1114,30 @@ router.get('/me', authMiddleware, async (req, res) => {
 // GET /api/auth/referrals - Customer Referral Data & History
 router.get('/referrals', authMiddleware, async (req, res) => {
   try {
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    await itemLifecycleService.syncMaturedItems();
+
     const referralAccountingService = require('../services/referralAccountingService');
     const data = await referralAccountingService.getCustomerReferralData(req.user.id, pool);
+
+    const payoutsRes = await pool.query(
+      `SELECT COALESCE(SUM(amount), 0) AS used_amt
+       FROM payout_requests
+       WHERE user_id = $1 AND status IN ('pending', 'paid')`,
+      [req.user.id]
+    ).catch(() => ({ rows: [{ used_amt: 0 }] }));
+
+    const usedAmt = parseFloat(payoutsRes.rows[0]?.used_amt || 0);
+    const totalEarned = parseFloat(data.metrics.total_referral_earnings || 0);
+    const availableToRedeem = Math.max(0, Math.round((totalEarned - usedAmt) * 100) / 100);
+
     res.json({
       ...data,
+      metrics: {
+        ...data.metrics,
+        available_to_redeem: availableToRedeem,
+        requested_or_paid: Math.round(usedAmt * 100) / 100
+      },
       referrals: data.history,
       stats: {
         total: (data.metrics.total_vendor_referrals || 0) + (data.metrics.total_customer_referrals || 0),
@@ -1128,6 +1148,63 @@ router.get('/referrals', authMiddleware, async (req, res) => {
     });
   } catch (err) {
     console.error('Customer referrals endpoint error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Customer raises a referral payout request (only after delivery + return period completes) -> Admin Refer & Earn Payouts
+router.post('/referrals/payout-request', authMiddleware, async (req, res) => {
+  try {
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    await itemLifecycleService.syncMaturedItems();
+
+    const amount = Math.round(parseFloat(req.body.amount || 0) * 100) / 100;
+    if (!amount || amount <= 0) {
+      return res.status(400).json({ error: 'Valid payout amount is required' });
+    }
+
+    const rewRes = await pool.query(
+      `SELECT COALESCE(SUM(reward_amount), 0) AS eligible_sum
+       FROM referral_rewards
+       WHERE referrer_type = 'customer' AND referrer_id = $1 AND status IN ('approved', 'paid')`,
+      [req.user.id]
+    );
+    const payoutsRes = await pool.query(
+      `SELECT COALESCE(SUM(amount), 0) AS used_sum
+       FROM payout_requests
+       WHERE user_id = $1 AND status IN ('pending', 'paid')`,
+      [req.user.id]
+    );
+
+    const available = Math.max(0, Math.round((parseFloat(rewRes.rows[0]?.eligible_sum || 0) - parseFloat(payoutsRes.rows[0]?.used_sum || 0)) * 100) / 100);
+    if (amount > available) {
+      return res.status(400).json({
+        error: `Only ₹${available.toFixed(2)} is eligible (orders must be delivered & complete their return period first).`
+      });
+    }
+
+    // Attach customer's saved bank account if available
+    const bankRes = await pool.query(
+      'SELECT * FROM user_bank_accounts WHERE user_id = $1 ORDER BY is_primary DESC, id DESC LIMIT 1',
+      [req.user.id]
+    ).catch(() => ({ rows: [] }));
+    const bank = bankRes.rows[0] || {};
+    const bankDetails = JSON.stringify({
+      holder_name: bank.account_holder_name || '',
+      bank_name: bank.bank_name || '',
+      account_number: bank.account_number || '',
+      ifsc_code: bank.ifsc_code || ''
+    });
+
+    const payoutId = `RP-C${req.user.id}-${Date.now()}`;
+    const result = await pool.query(
+      `INSERT INTO payout_requests (payout_id, user_id, amount, bank_details, status)
+       VALUES ($1, $2, $3, $4, 'pending')
+       RETURNING *`,
+      [payoutId, req.user.id, amount, bankDetails]
+    );
+    res.json({ request: result.rows[0], message: 'Referral payout request sent to Admin Refer & Earn Payouts!' });
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });

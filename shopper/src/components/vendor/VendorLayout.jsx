@@ -33,10 +33,10 @@ const DESKTOP_NAV = [
   { href: "/vendor/orders", label: "Orders", icon: <ShoppingBag className="w-4 h-4" /> },
   { href: "/vendor/returns", label: "Returns & Refunds", icon: <RotateCcw className="w-4 h-4" /> },
   { href: "/vendor/products", label: "Products", icon: <Package className="w-4 h-4" /> },
-  { href: "/vendor/wallet", label: "My Settlements", icon: <Wallet className="w-4 h-4" /> },
+  { href: "/vendor/wallet", label: "My Sale Settlements", icon: <Wallet className="w-4 h-4" /> },
   { href: "/vendor/revenue", label: "Revenue", icon: <IndianRupee className="w-4 h-4" /> },
   { href: "/vendor/offers", label: "Offers", icon: <Tag className="w-4 h-4" /> },
-  { href: "/vendor/referrals", label: "Refer & Earn", icon: <Users className="w-4 h-4" /> },
+  { href: "/vendor/referrals", label: "My Refer & Earn", icon: <Users className="w-4 h-4" /> },
   { href: "/vendor/profile", label: "Profile", icon: <UserCircle className="w-4 h-4" /> },
   { href: "/vendor/support", label: "Support", icon: <HeadphonesIcon className="w-4 h-4" /> },
 ];

@@ -451,7 +451,7 @@ export function AdminVendorWalletsPage() {
       {activeTab === 'requests' && (
         <div className="space-y-4">
           <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-4 text-xs text-blue-950">
-            <strong>Request-Only Admin Bucket:</strong> Items appear here <em>only after</em> the order is delivered, its return period is completed without cancellation/return, <strong>and the vendor raises a Payout Request</strong>.
+            <strong>How Vendor Sale Payouts Work:</strong> Items appear here <em>only after</em> the order is delivered, its return period finishes without cancellation/return, <strong>and the vendor raises a Payout Request</strong>. Transfer the Net Payable to the vendor&apos;s bank details below, then click <strong>Pay</strong> and enter the UTR number.
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
