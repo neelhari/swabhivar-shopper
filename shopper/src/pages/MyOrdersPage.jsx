@@ -640,6 +640,26 @@ export function MyOrdersPage() {
                   </div>
                 </div>
 
+                {/* Cancelled Prepaid Order Refund Status Banner */}
+                {String(order.status || '').toLowerCase() === 'cancelled' && order.payment_method !== 'cod' && (
+                  <div className={`px-6 py-3 border-b text-xs flex flex-wrap items-center justify-between gap-2 ${
+                    order.customer_refund_status === 'refunded'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-900'
+                  }`}>
+                    <div className="font-bold">
+                      {order.customer_refund_status === 'refunded'
+                        ? `Refund Status: Refunded${order.customer_refund_utr ? ` (UTR: ${order.customer_refund_utr})` : ''}`
+                        : 'Refund Status: Refund Pending'}
+                    </div>
+                    <span className="text-[11px] opacity-85">
+                      {order.customer_refund_status === 'refunded'
+                        ? 'Your refund has been transferred to your account.'
+                        : 'Eligible refund amount will be credited within 1–7 days.'}
+                    </span>
+                  </div>
+                )}
+
                 {/* Progress Bar */}
                 {order.status !== 'cancelled' && (
                   <div className="px-6 py-6 border-b border-gray-100 bg-white">

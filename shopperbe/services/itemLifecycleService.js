@@ -141,9 +141,14 @@ async function createOrderItemFinancials({
   const prodPolicyMap = {};
   if (productIds.length > 0) {
     const pRes = await client.query(
-      'SELECT id, name, return_policy, image_url, vendor_id FROM products WHERE id = ANY($1::int[])',
+      'SELECT id, name, return_policy, return_days, image_url, vendor_id FROM products WHERE id = ANY($1::int[])',
       [productIds]
-    );
+    ).catch(async () => {
+      return await client.query(
+        'SELECT id, name, return_policy, image_url, vendor_id FROM products WHERE id = ANY($1::int[])',
+        [productIds]
+      );
+    });
     for (const p of pRes.rows) prodPolicyMap[p.id] = p;
   }
 
@@ -176,7 +181,10 @@ async function createOrderItemFinancials({
     }
 
     const returnPolicyStr = item.return_policy || item.product?.return_policy || dbProd.return_policy || '';
-    const returnDays = parseReturnDays(returnPolicyStr);
+    const explicitReturnDays = dbProd.return_days !== undefined && dbProd.return_days !== null
+      ? Math.max(0, parseInt(dbProd.return_days, 10) || 0)
+      : null;
+    const returnDays = explicitReturnDays !== null ? explicitReturnDays : parseReturnDays(returnPolicyStr);
     const productName = item.product?.name || item.name || dbProd.name || 'Product';
     const variantLabel = [item.variant?.color, item.variant?.size].filter(Boolean).join(' / ') || null;
     const productImage = item.product?.image_url || item.image_url || dbProd.image_url || null;

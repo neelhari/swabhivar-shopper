@@ -166,10 +166,15 @@ export function CategoryListingPage() {
       let matchSearch = true;
       if (searchQuery) {
         const lowerSearch = searchQuery.toLowerCase();
+        const attrsStr = typeof p.custom_attributes === 'string' ? p.custom_attributes.toLowerCase() : JSON.stringify(p.custom_attributes || {}).toLowerCase();
         matchSearch = (p.name && p.name.toLowerCase().includes(lowerSearch)) ||
+          (p.category && p.category.toLowerCase().includes(lowerSearch)) ||
           (p.description && p.description.toLowerCase().includes(lowerSearch)) ||
+          (p.short_description && p.short_description.toLowerCase().includes(lowerSearch)) ||
           (p.subcategory && p.subcategory.toLowerCase().includes(lowerSearch)) ||
-          (p.model && p.model.toLowerCase().includes(lowerSearch));
+          (p.model && p.model.toLowerCase().includes(lowerSearch)) ||
+          (p.material && p.material.toLowerCase().includes(lowerSearch)) ||
+          attrsStr.includes(lowerSearch);
       }
 
       let matchPrice = true;

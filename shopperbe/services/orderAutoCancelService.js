@@ -10,7 +10,7 @@ async function runAutoCancelExpiredOrders() {
     await client.query('BEGIN');
 
     const expiredRes = await client.query(`
-      SELECT o.id, o.order_number, o.user_id, o.vendor_id
+      SELECT o.id, o.order_number, o.user_id
       FROM orders o
       WHERE LOWER(COALESCE(o.status, 'pending')) = 'pending'
         AND o.created_at <= NOW() - INTERVAL '24 hours'

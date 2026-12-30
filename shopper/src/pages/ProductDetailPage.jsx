@@ -41,6 +41,7 @@ export function ProductDetailPage() {
   const [pincodeStatus, setPincodeStatus] = useState(null);
   const [checkingPincode, setCheckingPincode] = useState(false);
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
+  const [sizeChartOpen, setSizeChartOpen] = useState(false);
 
   const handleCheckPincode = async () => {
     const clean = (pincode || '').replace(/\D/g, '');
@@ -563,26 +564,84 @@ export function ProductDetailPage() {
             </div>
           )}
 
-          {/* Sizes */}
-          {currentSizesArray && currentSizesArray.length > 0 && (
-            <div className="mb-5 pb-5 border-b border-gray-100">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-sm font-bold text-gray-700 uppercase tracking-wide">Size</span>
-                {selectedSizeObj?.size && <span className="text-sm text-gray-500">{selectedSizeObj.size}</span>}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {currentSizesArray.map((sizeObj, idx) => (
-                  <button key={idx}
-                    onClick={() => setSelectedSizeIdx(idx)}
-                    className={`px-4 py-2 rounded-xl border-2 transition-all text-sm font-semibold ${selectedSizeIdx === idx
-                      ? 'border-brand-navy text-brand-navy bg-blue-50'
-                      : 'border-gray-200 text-gray-600 hover:border-brand-navy/50'}`}>
-                    {sizeObj.size}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* Sizes + Size Chart + Separate Product Size vs Courier Package Size */}
+          {(() => {
+            const allCats = useStoreData.getState().categories || [];
+            const matchedCat = allCats.find(c => String(c.name || '').toLowerCase() === String(product.category || '').toLowerCase());
+            const pAttrs = typeof product.custom_attributes === 'string'
+              ? (() => { try { return JSON.parse(product.custom_attributes); } catch { return {}; } })()
+              : (product.custom_attributes || {});
+            const sizeChartImg = product.size_chart_url || pAttrs.size_chart_url || matchedCat?.customer_size_chart_url || null;
+            const pkgDims = [product.length || pAttrs.length, product.width || pAttrs.width, product.height || pAttrs.height].filter(Boolean);
+            const pkgWeight = product.shipping_weight || product.weight || pAttrs.shipping_weight || pAttrs.weight;
+
+            return (
+              <>
+                {currentSizesArray && currentSizesArray.length > 0 && (
+                  <div className="mb-5 pb-5 border-b border-gray-100">
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-sm font-bold text-gray-700 uppercase tracking-wide">Product Size</span>
+                      <div className="flex items-center gap-3">
+                        {selectedSizeObj?.size && <span className="text-sm text-gray-500">{selectedSizeObj.size}</span>}
+                        {sizeChartImg && (
+                          <button
+                            type="button"
+                            onClick={() => setSizeChartOpen(true)}
+                            className="text-xs font-extrabold text-[#012980] underline hover:opacity-80"
+                          >
+                            View Size Chart
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {currentSizesArray.map((sizeObj, idx) => (
+                        <button key={idx}
+                          onClick={() => setSelectedSizeIdx(idx)}
+                          className={`px-4 py-2 rounded-xl border-2 transition-all text-sm font-semibold ${selectedSizeIdx === idx
+                            ? 'border-brand-navy text-brand-navy bg-blue-50'
+                            : 'border-gray-200 text-gray-600 hover:border-brand-navy/50'}`}>
+                          {sizeObj.size}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Separate Product Size vs Courier Package Size Card */}
+                {(selectedSizeObj?.size || pkgDims.length > 0 || pkgWeight) && (
+                  <div className="mb-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
+                      <span className="text-[10px] font-bold text-gray-400 uppercase block">Product Size</span>
+                      <span className="font-bold text-gray-900">{selectedSizeObj?.size || pAttrs.product_size || 'Standard Fit'}</span>
+                    </div>
+                    {(pkgDims.length > 0 || pkgWeight) && (
+                      <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase block">Courier Package Size</span>
+                        <span className="font-bold text-gray-900">
+                          {pkgDims.length === 3 ? `${pkgDims.join(' × ')} cm` : ''}
+                          {pkgDims.length === 3 && pkgWeight ? ' • ' : ''}
+                          {pkgWeight ? `${pkgWeight}` : ''}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {sizeChartOpen && sizeChartImg && (
+                  <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={() => setSizeChartOpen(false)}>
+                    <div className="bg-white rounded-2xl max-w-lg w-full p-4 space-y-3" onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center justify-between border-b pb-2">
+                        <h3 className="font-bold text-sm text-gray-900">Size Chart — {product.category || product.name}</h3>
+                        <button type="button" onClick={() => setSizeChartOpen(false)} className="text-gray-400 hover:text-gray-700 font-bold">✕</button>
+                      </div>
+                      <img src={sizeChartImg} alt="Size Chart" className="w-full max-h-[70vh] object-contain rounded-xl" />
+                    </div>
+                  </div>
+                )}
+              </>
+            );
+          })()}
 
           {/* Quantity */}
           <div className="mb-5 pb-5 border-b border-gray-100">

@@ -193,19 +193,18 @@ router.get('/categories', async (req, res) => {
 // GET /api/general/products
 router.get('/products', async (req, res) => {
   try {
-    // Exclude inactive/archived products and products from vendors whose subscription has expired
+    // Show all active, approved products from platform or approved vendors (supports Free Unlimited Vendor Registration)
     const result = await pool.query(`
       SELECT p.* FROM products p
       WHERE p.is_active = true
       AND (p.is_deleted IS NULL OR p.is_deleted = false)
-      AND (p.status IS NULL OR p.status != 'archived')
+      AND (p.status IS NULL OR p.status = 'approved')
       AND (
         p.vendor_id IS NULL
         OR EXISTS (
           SELECT 1 FROM vendors v
           WHERE v.id = p.vendor_id
-          AND v.subscription_expires_at IS NOT NULL
-          AND v.subscription_expires_at > NOW()
+          AND v.status IN ('approved', 'active')
         )
       )
       ORDER BY p.id DESC
@@ -224,14 +223,13 @@ router.get('/products/:id', async (req, res) => {
       WHERE p.id = $1 
       AND p.is_active = true
       AND (p.is_deleted IS NULL OR p.is_deleted = false)
-      AND (p.status IS NULL OR p.status != 'archived')
+      AND (p.status IS NULL OR p.status = 'approved')
       AND (
         p.vendor_id IS NULL
         OR EXISTS (
           SELECT 1 FROM vendors v
           WHERE v.id = p.vendor_id
-          AND v.subscription_expires_at IS NOT NULL
-          AND v.subscription_expires_at > NOW()
+          AND v.status IN ('approved', 'active')
         )
       )
     `, [req.params.id]);
@@ -557,7 +555,36 @@ router.get('/banners', async (req, res) => {
     }
     query += ' ORDER BY created_at DESC';
     const result = await pool.query(query, params);
-    res.json({ banners: result.rows });
+
+    // Also merge active Advertisement banners matching this placement so Admin Advertisements work live!
+    let adRows = [];
+    try {
+      const adTypeMap = {
+        homepage_hero: ['homepage_top_banner', 'homepage_slider_banner', 'festival_promotion'],
+        category_banner: ['category_page_banner', 'sponsored_category'],
+        category_page_banner: ['category_page_banner', 'sponsored_category'],
+        offer_banner: ['deal_of_the_day', 'festival_promotion'],
+      };
+      const mappedTypes = type ? (adTypeMap[type] || [type]) : null;
+      let adQuery = `
+        SELECT id, title, image_url, link_url, type, is_active, created_at
+        FROM advertisements
+        WHERE is_active = true
+          AND image_url IS NOT NULL AND image_url != ''
+          AND (valid_from IS NULL OR valid_from <= NOW())
+          AND (valid_until IS NULL OR valid_until >= NOW())
+      `;
+      const adParams = [];
+      if (mappedTypes) {
+        adParams.push(mappedTypes);
+        adQuery += ` AND type = ANY($1::text[])`;
+      }
+      adQuery += ` ORDER BY created_at DESC`;
+      const adRes = await pool.query(adQuery, adParams);
+      adRows = (adRes.rows || []).map(a => ({ ...a, id: `ad-${a.id}`, source: 'advertisement' }));
+    } catch {}
+
+    res.json({ banners: [...result.rows, ...adRows] });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }

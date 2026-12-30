@@ -2,6 +2,7 @@ import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { ProductCard } from '../components/ProductCard';
+import { VendorCartoonAvatar, getVendorCardTheme } from '../components/VendorCartoonAvatar';
 import { useStoreData } from '../store/useStoreData';
 import { MapPin, Star, Clock, Phone, ChevronRight } from 'lucide-react';
 
@@ -61,9 +62,7 @@ export function StorePage() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
           
           <div className="absolute bottom-0 left-0 w-full p-4 md:p-8 flex items-end gap-4">
-            <div className="w-20 h-20 md:w-28 md:h-28 rounded-2xl bg-white p-1 shadow-lg shrink-0 overflow-hidden">
-              <img src={storeInfo.logo} alt="Store Logo" className="w-full h-full object-cover rounded-xl" />
-            </div>
+            <VendorCartoonAvatar index={storeIdNum} size="lg" />
             <div className="text-white pb-1 flex-1">
               <div className="flex items-center gap-2 mb-1">
                 <span className="bg-brand-navy text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">Premium Vendor</span>

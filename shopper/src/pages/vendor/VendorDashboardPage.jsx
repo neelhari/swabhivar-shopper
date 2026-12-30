@@ -8,6 +8,7 @@ const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/a
 export function VendorDashboardPage() {
   const [stats, setStats] = useState({ totalProducts: 0, totalOrders: 0, totalRevenue: 0, pendingSettlements: 0 });
   const [recentOrders, setRecentOrders] = useState([]);
+  const [vendorBanners, setVendorBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
@@ -17,11 +18,13 @@ export function VendorDashboardPage() {
 
     const fetchStats = fetch(`${BACKEND_URL}/vendor/stats`, { headers }).then(r => r.json());
     const fetchOrders = fetch(`${BACKEND_URL}/vendor/orders`, { headers }).then(r => r.json());
+    const fetchBanners = fetch(`${BACKEND_URL}/general/banners?type=vendor_app_banner`).then(r => r.json()).catch(() => ({ banners: [] }));
 
-    Promise.all([fetchStats, fetchOrders])
-      .then(([statsData, ordersData]) => {
+    Promise.all([fetchStats, fetchOrders, fetchBanners])
+      .then(([statsData, ordersData, bannerData]) => {
         setStats(statsData);
         setRecentOrders((ordersData.orders || []).slice(0, 5));
+        setVendorBanners(bannerData?.banners || []);
       })
       .catch(() => toast.error('Failed to load dashboard'))
       .finally(() => setLoading(false));
@@ -46,9 +49,24 @@ export function VendorDashboardPage() {
           Dashboard Overview
         </h1>
         <p className="text-gray-500 mt-1 text-sm sm:text-base font-medium">
-          Welcome back! Here's how your store is performing today.
+          Grow More. Reach More. Earn More.
         </p>
       </div>
+
+      {/* Vendor App Announcement / Promotional Banner */}
+      {vendorBanners.length > 0 && (
+        <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory hide-scrollbar">
+          {vendorBanners.map((vb) => (
+            <a
+              key={vb.id}
+              href={vb.link_url || '/vendor/products'}
+              className="block w-full shrink-0 snap-center rounded-2xl overflow-hidden border border-gray-200 shadow-xs aspect-[3/1] sm:aspect-[4/1] bg-white"
+            >
+              <img src={vb.image_url} alt={vb.title || 'Vendor Announcement'} className="w-full h-full object-cover" />
+            </a>
+          ))}
+        </div>
+      )}
 
       {/* ======================================================== */}
       {/* STAT CARDS (Responsive: Stacked on mobile, Grid on desk)  */}

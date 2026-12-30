@@ -6,6 +6,7 @@ import { Search, ShieldCheck, Truck, Award, Headset, ChevronRight, Store, MapPin
 import { Header } from '../components/Header';
 import { ProductCard } from '../components/ProductCard';
 import { AdBanner } from '../components/AdBanner';
+import { VendorCartoonAvatar, getVendorCardTheme } from '../components/VendorCartoonAvatar';
 import { useStoreData } from '../store/useStoreData';
 import api from '../utils/api';
 import gsap from 'gsap';
@@ -36,10 +37,18 @@ export function HomePage() {
     } catch { return ''; }
   })();
 
-  const productResults = productQuery ? products.filter(p => 
-    (p.name && String(p.name).toLowerCase().includes(productQuery.toLowerCase())) || 
-    (p.category && String(p.category).toLowerCase().includes(productQuery.toLowerCase()))
-  ).slice(0, 5) : [];
+  const productResults = productQuery ? products.filter(p => {
+    const q = productQuery.toLowerCase();
+    const attrsStr = typeof p.custom_attributes === 'string' ? p.custom_attributes.toLowerCase() : JSON.stringify(p.custom_attributes || {}).toLowerCase();
+    return (
+      (p.name && String(p.name).toLowerCase().includes(q)) ||
+      (p.category && String(p.category).toLowerCase().includes(q)) ||
+      (p.subcategory && String(p.subcategory).toLowerCase().includes(q)) ||
+      (p.model && String(p.model).toLowerCase().includes(q)) ||
+      (p.material && String(p.material).toLowerCase().includes(q)) ||
+      attrsStr.includes(q)
+    );
+  }).slice(0, 6) : [];
   const shopResults = shopQuery ? vendors?.filter(v => v.business_name?.toLowerCase().includes(shopQuery.toLowerCase())).slice(0, 5) : [];
 
 
@@ -292,26 +301,29 @@ export function HomePage() {
           <Link to="/stores" className="text-brand-navy hover:text-red-900 text-sm font-medium transition-colors">See all {'>'}</Link>
         </div>
         <div className="flex gap-4 md:gap-6 overflow-x-auto hide-scrollbar pb-4 snap-x">
-          {vendors.map((vendor, i) => (
-            <Link key={vendor.id} to={`/store/${vendor.id}`} className="w-[160px] md:w-[200px] shrink-0 snap-start flex flex-col group bg-white rounded-3xl overflow-hidden shadow-sm border border-gray-100/50">
-              <div className="w-full aspect-square relative overflow-hidden rounded-3xl">
-                <img
-                  src={vendor.store_image || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=500&q=80'}
-                  alt={vendor.business_name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-                <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-md text-white text-[10px] font-medium px-2.5 py-1 rounded-full">
-                  {((i % 4) * 3 + 5)} items
+          {vendors.map((vendor, i) => {
+            const theme = getVendorCardTheme(vendor.id || i);
+            return (
+              <Link key={vendor.id} to={`/store/${vendor.id}`} className={`w-[172px] md:w-[215px] shrink-0 snap-start flex flex-col group rounded-3xl overflow-hidden shadow-sm border hover:shadow-md transition-all ${theme.cardBg}`}>
+                <div className="w-full aspect-[4/3] relative overflow-hidden rounded-t-3xl bg-white/60">
+                  <img
+                    src={vendor.store_image || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=500&q=80'}
+                    alt={vendor.business_name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
                 </div>
-              </div>
-              <div className="p-3 pt-2">
-                <h4 className="font-bold text-gray-900 text-sm truncate">{vendor.business_name || 'Vendor Shop'}</h4>
-                <p className="mt-1 text-[11px] text-gray-500 truncate">
-                  {vendor.address || 'Verified Shop'}
-                </p>
-              </div>
-            </Link>
-          ))}
+                <div className="p-3 flex items-center gap-2.5">
+                  <VendorCartoonAvatar index={vendor.id || i} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <h4 className="font-extrabold text-gray-900 text-xs sm:text-sm truncate">{vendor.business_name || vendor.store_name || 'Vendor Shop'}</h4>
+                    <p className="mt-0.5 text-[10px] text-gray-600 truncate">
+                      {vendor.address || 'Verified Shop'}
+                    </p>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </div>
       )}

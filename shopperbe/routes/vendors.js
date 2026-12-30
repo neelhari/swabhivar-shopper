@@ -1,11 +1,11 @@
 const router = require('express').Router();
 const pool = require('../db');
 
-// GET /api/vendors/public - Get all active stores
+// GET /api/vendors/public - Get all active/approved stores
 router.get('/public', async (req, res) => {
   try {
     const result = await pool.query(
-      "SELECT id, name, store_name, store_image, address FROM vendors WHERE status = 'active' ORDER BY created_at DESC"
+      "SELECT id, name, store_name, store_image, address FROM vendors WHERE status IN ('approved', 'active') ORDER BY created_at DESC"
     );
     res.json(result.rows);
   } catch (err) {
@@ -17,7 +17,7 @@ router.get('/public', async (req, res) => {
 router.get('/public/:id', async (req, res) => {
   try {
     const result = await pool.query(
-      "SELECT id, name, store_name, store_image, address FROM vendors WHERE id = $1 AND status = 'active'",
+      "SELECT id, name, store_name, store_image, address FROM vendors WHERE id = $1 AND status IN ('approved', 'active')",
       [req.params.id]
     );
     if (!result.rows.length) return res.status(404).json({ error: 'Store not found' });

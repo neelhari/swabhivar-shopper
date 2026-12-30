@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Store, CheckCircle, XCircle, Search, Mail, Phone, MapPin, User } from 'lucide-react';
+import { Store, CheckCircle, XCircle, Search, Mail, Phone, MapPin, User, MessageCircle } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
@@ -136,8 +136,27 @@ export function AdminVendorRequestsPage() {
                 </div>
                 <div className="flex items-start gap-2 text-sm text-gray-600">
                   <MapPin className="w-4 h-4 text-gray-400 shrink-0 mt-0.5" />
-                  <span>{request.address}</span>
+                  <div>
+                    <span className="block">{request.address}</span>
+                    {(request.pickup_city || request.pickup_state || request.pickup_pincode) && (
+                      <span className="text-xs font-semibold text-[#012980] block mt-0.5">
+                        {[request.pickup_city, request.pickup_state, request.pickup_pincode].filter(Boolean).join(', ')}
+                      </span>
+                    )}
+                  </div>
                 </div>
+                {request.phone && (
+                  <div className="pt-1">
+                    <a
+                      href={`https://wa.me/91${String(request.phone).replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(`Hi ${request.name || request.store_name}, welcome to SWABHIVAR Shopper! We are reviewing your vendor registration and are here to guide you.`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold shadow-2xs"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" /> Guide on WhatsApp
+                    </a>
+                  </div>
+                )}
               </div>
 
               <div className="flex gap-3 pt-4 border-t border-gray-100">

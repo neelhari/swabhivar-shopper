@@ -711,14 +711,31 @@ router.get('/categories', async (req, res) => {
 
 // POST /api/admin/categories
 router.post('/categories', async (req, res) => {
-  const { name, models, image_url, banner_url, custom_fields, subcategories, gender } = req.body;
+  const {
+    name, models, image_url, banner_url, custom_fields, subcategories, gender,
+    wear_type, types, collections, size_config,
+    customer_size_chart_url, vendor_size_chart_url
+  } = req.body;
   try {
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS customer_size_chart_url TEXT').catch(() => {});
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS vendor_size_chart_url TEXT').catch(() => {});
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS gender VARCHAR(32)').catch(() => {});
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS wear_type VARCHAR(120)').catch(() => {});
+    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS types JSONB DEFAULT '[]'::jsonb").catch(() => {});
+    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS collections JSONB DEFAULT '[]'::jsonb").catch(() => {});
+    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS size_config JSONB DEFAULT '{}'::jsonb").catch(() => {});
+
     const modelsJson = Array.isArray(models) ? JSON.stringify(models) : '[]';
     const fieldsJson = Array.isArray(custom_fields) ? JSON.stringify(custom_fields) : '[]';
     const subsJson = Array.isArray(subcategories) ? JSON.stringify(subcategories) : '[]';
+    const typesJson = Array.isArray(types) ? JSON.stringify(types) : '[]';
+    const collectionsJson = Array.isArray(collections) ? JSON.stringify(collections) : '[]';
+    const sizeCfgJson = size_config && typeof size_config === 'object' ? JSON.stringify(size_config) : '{}';
+
     const result = await pool.query(
-      'INSERT INTO categories (name, models, image_url, custom_fields, subcategories) VALUES ($1, $2, $3, $4, $5) RETURNING *',
-      [name, modelsJson, image_url, fieldsJson, subsJson]
+      `INSERT INTO categories (name, models, image_url, custom_fields, subcategories, customer_size_chart_url, vendor_size_chart_url, gender, wear_type, types, collections, size_config)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
+      [name, modelsJson, image_url, fieldsJson, subsJson, customer_size_chart_url || null, vendor_size_chart_url || null, gender || null, wear_type || null, typesJson, collectionsJson, sizeCfgJson]
     );
     res.json({ category: result.rows[0] });
   } catch (err) {
@@ -729,14 +746,34 @@ router.post('/categories', async (req, res) => {
 
 // PUT /api/admin/categories/:id
 router.put('/categories/:id', async (req, res) => {
-  const { name, models, image_url, banner_url, custom_fields, subcategories, gender } = req.body;
+  const {
+    name, models, image_url, banner_url, custom_fields, subcategories, gender,
+    wear_type, types, collections, size_config,
+    customer_size_chart_url, vendor_size_chart_url
+  } = req.body;
   try {
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS customer_size_chart_url TEXT').catch(() => {});
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS vendor_size_chart_url TEXT').catch(() => {});
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS gender VARCHAR(32)').catch(() => {});
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS wear_type VARCHAR(120)').catch(() => {});
+    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS types JSONB DEFAULT '[]'::jsonb").catch(() => {});
+    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS collections JSONB DEFAULT '[]'::jsonb").catch(() => {});
+    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS size_config JSONB DEFAULT '{}'::jsonb").catch(() => {});
+
     const modelsJson = Array.isArray(models) ? JSON.stringify(models) : '[]';
     const fieldsJson = Array.isArray(custom_fields) ? JSON.stringify(custom_fields) : '[]';
     const subsJson = Array.isArray(subcategories) ? JSON.stringify(subcategories) : '[]';
+    const typesJson = Array.isArray(types) ? JSON.stringify(types) : '[]';
+    const collectionsJson = Array.isArray(collections) ? JSON.stringify(collections) : '[]';
+    const sizeCfgJson = size_config && typeof size_config === 'object' ? JSON.stringify(size_config) : '{}';
+
     const result = await pool.query(
-      'UPDATE categories SET name=$1, models=$2, image_url=$3, custom_fields=$4, subcategories=$5 WHERE id=$6 RETURNING *',
-      [name, modelsJson, image_url, fieldsJson, subsJson, req.params.id]
+      `UPDATE categories
+       SET name=$1, models=$2, image_url=$3, custom_fields=$4, subcategories=$5,
+           customer_size_chart_url=$6, vendor_size_chart_url=$7,
+           gender=$8, wear_type=$9, types=$10, collections=$11, size_config=$12
+       WHERE id=$13 RETURNING *`,
+      [name, modelsJson, image_url, fieldsJson, subsJson, customer_size_chart_url || null, vendor_size_chart_url || null, gender || null, wear_type || null, typesJson, collectionsJson, sizeCfgJson, req.params.id]
     );
     res.json({ category: result.rows[0] });
   } catch (err) {

@@ -9,9 +9,28 @@ function adminOnly(req, res, next) {
   next();
 }
 
+async function ensureAdsTable() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS advertisements (
+      id SERIAL PRIMARY KEY,
+      type VARCHAR(64) NOT NULL,
+      title TEXT,
+      image_url TEXT,
+      video_url TEXT,
+      link_url TEXT,
+      target_id TEXT,
+      is_active BOOLEAN DEFAULT true,
+      valid_from TIMESTAMP,
+      valid_until TIMESTAMP,
+      created_at TIMESTAMP DEFAULT NOW()
+    )
+  `).catch(() => {});
+}
+
 // GET all advertisements
 router.get('/', async (req, res) => {
   try {
+    await ensureAdsTable();
     const { type, is_active } = req.query;
     let query = 'SELECT * FROM advertisements WHERE 1=1';
     let params = [];

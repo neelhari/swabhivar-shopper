@@ -1384,6 +1384,14 @@ router.put('/admin/cancelled-orders/:orderId/refund', adminAuth, async (req, res
       }
     }
 
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    await itemLifecycleService.cancelOrderOrItem({
+      orderId: order.id,
+      orderNumber: order.order_number,
+      reason: 'Order cancelled — Customer refund processed',
+      client
+    }).catch(() => {});
+
     const updated = await client.query(
       `UPDATE orders
        SET customer_refund_status = 'refunded',
@@ -1395,6 +1403,30 @@ router.put('/admin/cancelled-orders/:orderId/refund', adminAuth, async (req, res
     );
 
     await client.query('COMMIT');
+
+    // Immediate customer refund notification email
+    try {
+      let addr = {};
+      try { addr = typeof order.address === 'string' ? JSON.parse(order.address) : (order.address || {}); } catch {}
+      let toEmail = addr.email || null;
+      if (!toEmail && order.user_id) {
+        const uRes = await pool.query('SELECT email, name FROM users WHERE id = $1', [order.user_id]);
+        toEmail = uRes.rows[0]?.email || null;
+      }
+      const grossPaid = parseFloat(order.total || 0);
+      const deliv = parseFloat(order.delivery_charge || 0);
+      const refundCalc = Math.max(0, Number(((grossPaid - deliv) * 0.96).toFixed(2)));
+      if (toEmail) {
+        const emailService = require('../services/emailService');
+        emailService.sendMail({
+          from: `"Swabhivar Shoppers" <${process.env.EMAIL_USER}>`,
+          to: toEmail,
+          subject: `Refund Processed for Cancelled Order ${order.order_number}`,
+          html: `<p>Hi ${addr.name || 'Customer'},</p><p>Your refund of <strong>₹${refundCalc.toFixed(2)}</strong> for cancelled order <strong>${order.order_number}</strong> has been processed${refund_utr ? ` (UTR: <strong>${refund_utr}</strong>)` : ''}.</p><p>The amount will reflect in your account within 1–7 business days.</p>`
+        }).catch(() => {});
+      }
+    } catch {}
+
     res.json({ success: true, order: updated.rows[0] });
   } catch (err) {
     await client.query('ROLLBACK');

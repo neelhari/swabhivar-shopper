@@ -178,15 +178,23 @@ router.post('/products', async (req, res) => {
     else if (numMrp < numPrice) numMrp = numPrice;
     const calcDiscountPercent = (numMrp > numPrice && numMrp > 0) ? Math.round(((numMrp - numPrice) / numMrp) * 100) : 0;
 
+    // Ensure return_days & return_policy are persisted cleanly for payout + referral unlock calculations
+    await pool.query('ALTER TABLE products ADD COLUMN IF NOT EXISTS return_days INTEGER DEFAULT 0').catch(() => {});
+    await pool.query('ALTER TABLE products ADD COLUMN IF NOT EXISTS return_policy TEXT').catch(() => {});
+    const parsedReturnDays = req.body.return_days !== undefined && req.body.return_days !== null
+      ? Math.max(0, parseInt(req.body.return_days, 10) || 0)
+      : (String(attrs.return_policy || '').toLowerCase().includes('no return') ? 0 : (parseInt(String(attrs.return_policy || '').match(/(\d+)/)?.[1] || '0', 10) || 0));
+    const finalReturnPolicy = req.body.return_policy || attrs.return_policy || (parsedReturnDays > 0 ? `${parsedReturnDays} Days Return` : 'No Return');
+
     const result = await pool.query(
       `INSERT INTO products (
-        name, slug, short_description, description, category, image_url, images, sizes, vendor_id, price, stock, custom_attributes, status, is_active, gender, mrp, brand, sku, weight, length, width, height, discount_percent
+        name, slug, short_description, description, category, image_url, images, sizes, vendor_id, price, stock, custom_attributes, status, is_active, gender, mrp, brand, sku, weight, length, width, height, discount_percent, return_days, return_policy
       ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'pending', false, $13, $14, $15, $16, $17, $18, $19, $20, $21
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'pending', false, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23
       ) RETURNING *`,
       [
         name, slug, short_description, description, category, image_url, JSON.stringify(images || []), JSON.stringify(variants || []), req.vendorId, numPrice, stock || 0,
-        JSON.stringify(attrs), gender || 'Any', numMrp, brand || '', sku || '', pWeight, pLen, pWid, pHgt, calcDiscountPercent
+        JSON.stringify(attrs), gender || 'Women', numMrp, brand || '', sku || '', pWeight, pLen, pWid, pHgt, calcDiscountPercent, parsedReturnDays, finalReturnPolicy
       ]
     );
     res.json({ product: pricingService.formatProductPricing(result.rows[0]), message: 'Product submitted for admin approval.' });

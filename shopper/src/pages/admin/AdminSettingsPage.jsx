@@ -315,6 +315,82 @@ export function AdminSettingsPage() {
           </button>
         </form>
       </div>
+
+      {/* Company Details Card */}
+      <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4">
+        <div>
+          <h2 className="text-lg font-bold text-gray-900">Company Details</h2>
+          <p className="text-xs text-gray-500">Official SWABHIVAR Shopper platform &amp; support information.</p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+          <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-100">
+            <span className="text-[11px] font-bold text-gray-400 uppercase block">Brand / Platform Name</span>
+            <span className="font-bold text-gray-900">SWABHIVAR Shopper</span>
+          </div>
+          <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-100">
+            <span className="text-[11px] font-bold text-gray-400 uppercase block">Official Website</span>
+            <span className="font-bold text-[#012980]">https://swabhivar.com</span>
+          </div>
+          <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-100">
+            <span className="text-[11px] font-bold text-gray-400 uppercase block">Support Email</span>
+            <span className="font-bold text-gray-900">{emailStatus?.sender || "support@swabhivar.com"}</span>
+          </div>
+          <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-100">
+            <span className="text-[11px] font-bold text-gray-400 uppercase block">Taglines</span>
+            <span className="font-semibold text-gray-800 text-xs block">Customer: Shop More. Save More. Earn More.</span>
+            <span className="font-semibold text-gray-800 text-xs block">Vendor: Grow More. Reach More. Earn More.</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Indian Language Support Card */}
+      <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4">
+        <div>
+          <h2 className="text-lg font-bold text-gray-900">Indian Language Support</h2>
+          <p className="text-xs text-gray-500">Switch language across the panel (English, Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi).</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {[
+            { code: "en", label: "English" },
+            { code: "te", label: "తెలుగు (Telugu)" },
+            { code: "hi", label: "हिन्दी (Hindi)" },
+            { code: "ta", label: "தமிழ் (Tamil)" },
+            { code: "kn", label: "ಕನ್ನಡ (Kannada)" },
+            { code: "ml", label: "മലയാളം (Malayalam)" },
+            { code: "mr", label: "मराठी (Marathi)" },
+          ].map((lang) => (
+            <button
+              key={lang.code}
+              type="button"
+              onClick={() => {
+                document.cookie = `googtrans=/en/${lang.code}; path=/`;
+                if (!document.getElementById("google-translate-script")) {
+                  window.googleTranslateElementInit = () => {
+                    if (window.google?.translate?.TranslateElement) {
+                      new window.google.translate.TranslateElement(
+                        { pageLanguage: "en", includedLanguages: "en,te,hi,ta,kn,ml,mr" },
+                        "google_translate_holder"
+                      );
+                    }
+                  };
+                  const s = document.createElement("script");
+                  s.id = "google-translate-script";
+                  s.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+                  document.body.appendChild(s);
+                  toast.info(`Switching language to ${lang.label}...`);
+                  setTimeout(() => window.location.reload(), 900);
+                } else {
+                  window.location.reload();
+                }
+              }}
+              className="px-3.5 py-2 rounded-xl bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-[#012980] text-xs font-bold text-gray-800 transition-colors"
+            >
+              {lang.label}
+            </button>
+          ))}
+        </div>
+        <div id="google_translate_holder" className="hidden" />
+      </div>
     </div>
   );
 }

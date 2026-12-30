@@ -30,11 +30,11 @@ const PLACEMENT_CONFIG = {
     aspect: "aspect-[3/4]",
     hint: "Recommended: 600x800 or 3:4 portrait card. Displays in the 2x2 Collections grid on Home."
   },
-  budget_banner: {
-    label: "Shop By Budget",
-    badge: "bg-amber-50 text-amber-700 border-amber-200",
-    aspect: "aspect-[3/4]",
-    hint: "Recommended: 400x500 portrait deal card. Displays under Shop By Budget on Home."
+  vendor_app_banner: {
+    label: "Vendor App Top Banner",
+    badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    aspect: "aspect-[3/1]",
+    hint: "Recommended: 1200x360 wide banner. Displays at the top of the Vendor App Dashboard."
   }
 };
 
@@ -44,7 +44,7 @@ const TABS = [
   { value: "offer_banner", label: "Homepage Offers Strip" },
   { value: "category_banner", label: "Shop / Category Page" },
   { value: "collection_banner", label: "Beautiful Collections" },
-  { value: "budget_banner", label: "Shop By Budget" }
+  { value: "vendor_app_banner", label: "Vendor App Banner" }
 ];
 
 export function AdminBannersPage() {
@@ -391,7 +391,7 @@ export function AdminBannersPage() {
                   <option value="offer_banner">Homepage Offers Strip (Below location bar, above Hero)</option>
                   <option value="category_banner">Shop / Category Page Banner (Above product catalogue)</option>
                   <option value="collection_banner">Beautiful Collections (Wedding, Festival, Office, Casual cards)</option>
-                  <option value="budget_banner">Shop By Budget (Budget deal cards on Home)</option>
+                  <option value="vendor_app_banner">Vendor App Top Banner (Displays on Vendor Dashboard)</option>
                 </select>
                 <p className="text-[11px] text-gray-500 mt-1.5">
                   {PLACEMENT_CONFIG[formData.type || "homepage_hero"]?.hint}
