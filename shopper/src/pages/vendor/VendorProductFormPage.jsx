@@ -74,6 +74,7 @@ export function VendorProductFormPage() {
     mrp: '',
     price: '',
     stock: '0',
+    image_url: '',
     shipping_weight: '',
     length: '',
     width: '',
@@ -134,6 +135,7 @@ export function VendorProductFormPage() {
           mrp: p.mrp ?? '',
           price: p.price ?? '',
           stock: String(p.stock ?? 0),
+          image_url: p.image_url || '',
           shipping_weight: p.weight || attrs.shipping_weight || attrs.weight || '',
           length: p.length || attrs.length || '',
           width: p.width || attrs.width || '',
@@ -218,6 +220,32 @@ export function VendorProductFormPage() {
       0
     );
   }, [variants]);
+
+  const handleMainImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingKey('main_image');
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await fetch(`${BACKEND_URL}/upload`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: fd,
+      });
+      const data = await res.json();
+      if (data.url) {
+        setField('image_url', data.url);
+        toast.success('Main display image uploaded');
+      } else {
+        toast.error(data.error || 'Upload failed');
+      }
+    } catch {
+      toast.error('Image upload failed');
+    } finally {
+      setUploadingKey(null);
+    }
+  };
 
   const handleVariantImageUpload = async (colorIdx, e) => {
     const files = Array.from(e.target.files || []);
@@ -317,9 +345,9 @@ export function VendorProductFormPage() {
         toast.error('Please enter a valid Selling Price');
         return false;
       }
-      const hasAnyImage = variants.some((v) => (v.images || []).length > 0);
+      const hasAnyImage = Boolean(form.image_url) || variants.some((v) => (v.images || []).length > 0);
       if (!hasAnyImage) {
-        toast.error('Please upload at least 1 product photo');
+        toast.error('Please upload a Main Display Image or at least 1 color photo');
         return false;
       }
     }
@@ -349,8 +377,9 @@ export function VendorProductFormPage() {
 
     setSaving(true);
     try {
-      const allImgs = variants.flatMap((v) => v.images || []);
-      const mainImg = allImgs[0] || '';
+      const variantImgs = variants.flatMap((v) => v.images || []);
+      const mainImg = form.image_url || variantImgs[0] || '';
+      const allImgs = Array.from(new Set([mainImg, ...variantImgs].filter(Boolean)));
 
       const normalizedVariants = variants.map((v) => ({
         color: v.color || 'Default',
@@ -723,6 +752,35 @@ export function VendorProductFormPage() {
               </div>
             )}
 
+            {/* Main Display Image (Cover) */}
+            <div className="p-4 rounded-2xl border border-purple-200 bg-purple-50/30 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold text-gray-900 uppercase">Main Display Image (Cover Photo) *</p>
+                  <p className="text-[11px] text-gray-500">This primary photo appears on Home, Shop &amp; Search cards. You can also set any color photo below as Display.</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 pt-1">
+                {form.image_url ? (
+                  <div className="relative w-20 h-20 rounded-xl overflow-hidden border-2 border-[#6d28d9] bg-white shrink-0">
+                    <img src={form.image_url} alt="Main Display" className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setField('image_url', '')}
+                      className="absolute top-0.5 right-0.5 w-5 h-5 bg-red-600 text-white rounded-full flex items-center justify-center text-[10px]"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ) : null}
+                <label className="px-4 py-3 rounded-xl border-2 border-dashed border-purple-300 bg-white hover:bg-purple-50 flex items-center gap-2 cursor-pointer text-[#6d28d9] text-xs font-bold">
+                  <input type="file" accept="image/*" onChange={handleMainImageUpload} className="hidden" />
+                  <Upload className="w-4 h-4" />
+                  {uploadingKey === 'main_image' ? 'Uploading...' : (form.image_url ? 'Change Display Image' : 'Upload Display Image')}
+                </label>
+              </div>
+            </div>
+
             {/* Color-wise Variants */}
             <div className="space-y-4">
               {variants.map((variant, cIdx) => (
@@ -744,12 +802,16 @@ export function VendorProductFormPage() {
                     )}
                   </div>
 
-                  {/* Color Photos */}
+                  {/* Color Photos (All Images) */}
                   <div>
-                    <p className="text-[11px] font-bold text-gray-500 uppercase mb-2">Photos for {variant.color || `Color ${cIdx + 1}`} *</p>
+                    <p className="text-[11px] font-bold text-gray-500 uppercase mb-2">
+                      Color Gallery Photos (All Images for {variant.color || `Color ${cIdx + 1}`})
+                    </p>
                     <div className="flex flex-wrap gap-2.5">
-                      {(variant.images || []).map((img, iIdx) => (
-                        <div key={iIdx} className="relative w-16 h-16 rounded-xl overflow-hidden border border-gray-200 bg-white">
+                      {(variant.images || []).map((img, iIdx) => {
+                        const isCover = form.image_url === img;
+                        return (
+                        <div key={iIdx} className={`relative w-20 h-20 rounded-xl overflow-hidden border-2 bg-white ${isCover ? 'border-[#6d28d9]' : 'border-gray-200'}`}>
                           <img src={img} alt="" className="w-full h-full object-cover" />
                           <button
                             type="button"
@@ -764,9 +826,19 @@ export function VendorProductFormPage() {
                           >
                             ✕
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => setField('image_url', img)}
+                            className={`absolute bottom-0 inset-x-0 py-0.5 text-[9px] font-extrabold text-center ${
+                              isCover ? 'bg-[#6d28d9] text-white' : 'bg-black/60 text-white hover:bg-[#6d28d9]'
+                            }`}
+                          >
+                            {isCover ? 'Display ★' : 'Set Display'}
+                          </button>
                         </div>
-                      ))}
-                      <label className="w-16 h-16 rounded-xl border-2 border-dashed border-purple-300 bg-white hover:bg-purple-50 flex flex-col items-center justify-center cursor-pointer text-[#6d28d9]">
+                        );
+                      })}
+                      <label className="w-20 h-20 rounded-xl border-2 border-dashed border-purple-300 bg-white hover:bg-purple-50 flex flex-col items-center justify-center cursor-pointer text-[#6d28d9]">
                         <input
                           type="file"
                           multiple
@@ -775,7 +847,7 @@ export function VendorProductFormPage() {
                           className="hidden"
                         />
                         <Plus className="w-4 h-4" />
-                        <span className="text-[10px] font-bold">{uploadingKey === `color_${cIdx}` ? '...' : 'Add'}</span>
+                        <span className="text-[10px] font-bold">{uploadingKey === `color_${cIdx}` ? '...' : 'Add Photos'}</span>
                       </label>
                     </div>
                   </div>
