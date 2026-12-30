@@ -150,7 +150,7 @@ router.put('/orders/:id/status', async (req, res) => {
     }
     const order = orderRes.rows[0];
 
-    // If transitioning to cancelled, reverse vendor credits atomically
+    // If transitioning to cancelled, reverse vendor credits & cancel per-item payouts + referrals atomically
     if (status === 'cancelled' && order.status !== 'cancelled' && order.order_number) {
       const vCredits = await client.query(
         'SELECT DISTINCT vendor_id FROM vendor_transactions WHERE order_number = $1 AND type = $2',
@@ -165,6 +165,13 @@ router.put('/orders/:id/status', async (req, res) => {
           client
         });
       }
+      const itemLifecycleService = require('../services/itemLifecycleService');
+      await itemLifecycleService.cancelOrderOrItem({
+        orderId: order.id,
+        orderNumber: order.order_number,
+        reason: 'Order cancelled by Admin',
+        client
+      });
     }
 
     if (status === 'delivered' && order.status !== 'delivered') {
@@ -172,6 +179,11 @@ router.put('/orders/:id/status', async (req, res) => {
       await vendorAccountingService.scheduleReturnWindowRelease({
         orderId: order.id,
         items: order.items,
+        client
+      });
+      const itemLifecycleService = require('../services/itemLifecycleService');
+      await itemLifecycleService.markOrderDelivered({
+        orderId: order.id,
         client
       });
     }
@@ -1148,6 +1160,49 @@ router.post('/vendors/:id/payout', async (req, res) => {
   }
 });
 
+// GET /api/admin/vendor-payout-requests - Admin Bucket (ONLY requests raised by vendors after delivery + return completion!)
+router.get('/vendor-payout-requests', async (req, res) => {
+  try {
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    await itemLifecycleService.ensureTables();
+    await itemLifecycleService.syncMaturedItems();
+
+    const result = await pool.query(`
+      SELECT r.*,
+             v.name AS vendor_name,
+             v.store_name,
+             v.email AS vendor_email,
+             v.phone AS vendor_phone,
+             v.bank_name,
+             v.bank_account_holder_name,
+             v.bank_account_number,
+             v.bank_ifsc_code
+      FROM vendor_payout_requests r
+      JOIN vendors v ON r.vendor_id = v.id
+      ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC
+    `);
+    res.json({ requests: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/admin/vendor-payout-requests/:id/pay - Admin settles a Vendor Payout Request
+router.put('/vendor-payout-requests/:id/pay', async (req, res) => {
+  try {
+    const { utr_reference, admin_notes } = req.body || {};
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    const out = await itemLifecycleService.settleVendorPayoutRequest({
+      requestId: parseInt(req.params.id, 10),
+      utrReference: utr_reference ? String(utr_reference).trim() : null,
+      adminNotes: admin_notes ? String(admin_notes).trim() : ''
+    });
+    res.json({ ...out, message: 'Vendor payout request settled and marked Paid!' });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // GET /api/admin/vendor-payouts - All vendor transactions for admin
 router.get('/vendor-payouts', async (req, res) => {
   try {
@@ -1601,12 +1656,15 @@ router.get('/referrals', async (req, res) => {
       WHERE referral_code IS NOT NULL AND referral_code != ''
     `);
 
-    // Fetch all customers & vendors with referred_by
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    await itemLifecycleService.ensureTables();
+    await itemLifecycleService.syncMaturedItems();
+
+    // Fetch all customers & vendors with referred_by + referral_rewards (strictly return-completed for Admin payable!)
     const allReferredUsers = await pool.query('SELECT id, name, phone, email, referred_by, created_at FROM users WHERE referred_by IS NOT NULL');
     const allReferredVendors = await pool.query('SELECT id, name, store_name, phone, email, referred_by, created_at, status FROM vendors WHERE referred_by IS NOT NULL');
     const allPayouts = await pool.query("SELECT * FROM payout_requests");
-    const allUserTxns = await pool.query("SELECT * FROM user_wallet_transactions");
-    const allVendorTxns = await pool.query("SELECT * FROM vendor_transactions");
+    const allRewards = await pool.query("SELECT * FROM referral_rewards");
 
     // Optional date filter helpers
     const matchesDate = (dateVal) => {
@@ -1629,48 +1687,39 @@ router.get('/referrals', async (req, res) => {
     for (const ref of combinedReferrers) {
       const code = ref.referral_code;
 
-      // Filter referred users/vendors according to optional month/year
       const referredUsers = allReferredUsers.rows.filter(u => u.referred_by === code && matchesDate(u.created_at));
       const referredVendors = allReferredVendors.rows.filter(v => v.referred_by === code && matchesDate(v.created_at));
 
-      // Earnings calculation:
-      let totalEarned = 0;
-      if (ref.account_type === 'vendor') {
-        const vendorCredits = allVendorTxns.rows.filter(t =>
-          t.vendor_id === ref.id &&
-          t.type === 'credit' &&
-          (t.order_number === 'REFERRAL' || (t.description || '').toLowerCase().includes('referral')) &&
-          matchesDate(t.created_at)
-        );
-        totalEarned = vendorCredits.reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
-      } else {
-        const userCredits = allUserTxns.rows.filter(t =>
-          t.user_id === ref.id &&
-          t.type === 'credit' &&
-          (t.description || '').toLowerCase().includes('referral') &&
-          matchesDate(t.created_at)
-        );
-        totalEarned = userCredits.reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
-      }
+      // STRICT RULE: Only return-completed ('approved' or 'paid') referral rewards appear as earned/payable in Admin Panel!
+      const refRewards = allRewards.rows.filter(
+        rw => rw.referrer_type === ref.account_type && Number(rw.referrer_id) === Number(ref.id) && matchesDate(rw.created_at)
+      );
+      const completedRewards = refRewards.filter(rw => ['approved', 'paid'].includes(rw.status));
+      const pendingHoldRewards = refRewards.filter(rw => rw.status === 'pending');
 
-      // Payouts calculation (credited to bank)
-      const paidPayouts = allPayouts.rows.filter(p =>
-        (ref.account_type === 'vendor' ? p.vendor_id === ref.id : p.user_id === ref.id) &&
-        p.status === 'paid' &&
+      const totalEarned = completedRewards.reduce((sum, rw) => sum + parseFloat(rw.reward_amount || 0), 0);
+      const pendingHoldAmount = pendingHoldRewards.reduce((sum, rw) => sum + parseFloat(rw.reward_amount || 0), 0);
+
+      const refPayouts = allPayouts.rows.filter(p =>
+        (ref.account_type === 'vendor' ? Number(p.vendor_id) === Number(ref.id) : Number(p.user_id) === Number(ref.id)) &&
         matchesDate(p.created_at)
       );
-      const creditedToBank = paidPayouts.reduce((sum, p) => sum + parseFloat(p.amount || 0), 0);
+      const creditedToBank = refPayouts
+        .filter(p => p.status === 'paid')
+        .reduce((sum, p) => sum + parseFloat(p.amount || 0), 0);
+      const pendingRequested = refPayouts
+        .filter(p => p.status === 'pending')
+        .reduce((sum, p) => sum + parseFloat(p.amount || 0), 0);
 
-      const availableBalance = parseFloat(ref.wallet_balance || 0);
+      // Pure return-completed unpaid referral balance (NEVER mixes with vendor product wallet_balance!)
+      const availableBalance = Math.max(0, Math.round((totalEarned - creditedToBank - pendingRequested) * 100) / 100);
 
-      // Accumulate global stats
       grandTotalCustomers += referredUsers.length;
       grandTotalVendors += referredVendors.length;
       grandTotalEarned += totalEarned;
       grandTotalCredited += creditedToBank;
       grandCurrentBalance += availableBalance;
 
-      // Search match
       const s = search.toLowerCase().trim();
       const matchSearch = !s ||
         (code && code.toLowerCase().includes(s)) ||
@@ -1692,6 +1741,8 @@ router.get('/referrals', async (req, res) => {
           customers_referred: referredUsers.length,
           vendors_referred: referredVendors.length,
           total_earned: parseFloat(totalEarned.toFixed(2)),
+          pending_return_hold: parseFloat(pendingHoldAmount.toFixed(2)),
+          pending_requested: parseFloat(pendingRequested.toFixed(2)),
           credited_amount: parseFloat(creditedToBank.toFixed(2)),
           available_balance: parseFloat(availableBalance.toFixed(2))
         });
@@ -1713,6 +1764,65 @@ router.get('/referrals', async (req, res) => {
   } catch (err) {
     console.error('Error fetching admin referrals:', err);
     res.status(500).json({ error: 'Server error fetching referrals' });
+  }
+});
+
+// POST /api/admin/referrals/direct-pay - Direct Pay button for eligible return-completed referral earnings
+router.post('/referrals/direct-pay', async (req, res) => {
+  const { referrer_id, account_type, amount, utr_reference } = req.body || {};
+  const payAmt = Math.round(parseFloat(amount || 0) * 100) / 100;
+  if (!referrer_id || !['customer', 'vendor'].includes(account_type) || !payAmt || payAmt <= 0) {
+    return res.status(400).json({ error: 'Valid referrer, account type, and amount are required' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    await itemLifecycleService.syncMaturedItems(client);
+
+    const rewRes = await client.query(
+      `SELECT COALESCE(SUM(reward_amount), 0) AS total_earned
+       FROM referral_rewards
+       WHERE referrer_type = $1 AND referrer_id = $2 AND status IN ('approved', 'paid')`,
+      [account_type, referrer_id]
+    );
+    const paidRes = await client.query(
+      `SELECT COALESCE(SUM(amount), 0) AS used_amt
+       FROM payout_requests
+       WHERE ${account_type === 'vendor' ? 'vendor_id' : 'user_id'} = $1 AND status IN ('pending', 'paid')`,
+      [referrer_id]
+    );
+
+    const eligibleBalance = Math.max(0, Math.round((parseFloat(rewRes.rows[0]?.total_earned || 0) - parseFloat(paidRes.rows[0]?.used_amt || 0)) * 100) / 100);
+    if (payAmt > eligibleBalance) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: `Pay amount exceeds return-completed eligible balance (₹${eligibleBalance.toFixed(2)})` });
+    }
+
+    const payoutId = `RP-PAY-${Date.now()}`;
+    const bankDetails = JSON.stringify({ utr_reference: utr_reference || 'Direct Admin Payment' });
+
+    await client.query(
+      `INSERT INTO payout_requests (payout_id, ${account_type === 'vendor' ? 'vendor_id' : 'user_id'}, amount, bank_details, status)
+       VALUES ($1, $2, $3, $4, 'paid')`,
+      [payoutId, referrer_id, payAmt, bankDetails]
+    );
+
+    await client.query(
+      `UPDATE referral_rewards
+       SET status = 'paid', payout_reference = $1
+       WHERE referrer_type = $2 AND referrer_id = $3 AND status = 'approved'`,
+      [utr_reference || payoutId, account_type, referrer_id]
+    );
+
+    await client.query('COMMIT');
+    res.json({ success: true, payout_id: payoutId, message: `Referral payment of ₹${payAmt} recorded!` });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
   }
 });
 

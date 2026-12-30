@@ -134,10 +134,14 @@ export function ReferralView({ mode = 'auto' }) {
     ? `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(referralLink)}`
     : '';
 
+  const availableToRedeem = metrics.available_to_redeem !== undefined
+    ? metrics.available_to_redeem
+    : (metrics.approved_referral_rewards ?? metrics.total_referral_earnings ?? 0);
+
   const handleRedeemReferral = async () => {
-    const amt = parseFloat(redeemAmount || metrics.total_referral_earnings || 0);
+    const amt = parseFloat(redeemAmount || availableToRedeem || 0);
     if (!amt || amt <= 0) {
-      toast.error('Enter a valid referral amount to redeem');
+      toast.error('No return-completed referral balance available to request yet');
       return;
     }
     setRedeeming(true);
@@ -253,6 +257,11 @@ export function ReferralView({ mode = 'auto' }) {
         </div>
       </div>
 
+      {/* Referral Eligibility & Cancellation Rule Banner */}
+      <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 text-xs text-blue-950 leading-relaxed">
+        <strong>How Referral Rewards Work:</strong> Referral commission is calculated strictly on <strong>product price only</strong> (excluding delivery &amp; payment gateway fees). Rewards unlock only after the order is <strong>delivered and its return period is completed</strong>. If an order or item is cancelled or returned, its referral reward is automatically cancelled.
+      </div>
+
       {/* Referral QR Code & Vendor Referral Wallet Redeem */}
       {referralCode && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -303,14 +312,21 @@ export function ReferralView({ mode = 'auto' }) {
                   </span>
                 </div>
                 <p className="text-xs text-gray-500 mt-1">
-                  Redeem referral earnings to your bank account. Requests go to Admin Referral Payouts (never auto-transferred).
+                  Raise a payout request once orders finish their return period. Requests go to Admin Referral Payouts for payment.
                 </p>
+                <div className="flex flex-wrap gap-3 mt-2 text-xs">
+                  <span className="font-bold text-emerald-700">Eligible to Request: ₹{availableToRedeem.toLocaleString('en-IN')}</span>
+                  {(metrics.pending_referral_rewards || 0) > 0 && (
+                    <span className="font-semibold text-amber-700">In Return Hold: ₹{(metrics.pending_referral_rewards || 0).toLocaleString('en-IN')}</span>
+                  )}
+                </div>
               </div>
               <div className="flex items-center gap-2 pt-1">
                 <input
                   type="number"
                   min="1"
-                  placeholder={`Available: ₹${metrics.total_referral_earnings || 0}`}
+                  max={availableToRedeem}
+                  placeholder={`Eligible: ₹${availableToRedeem}`}
                   value={redeemAmount}
                   onChange={(e) => setRedeemAmount(e.target.value)}
                   className="flex-1 px-3 py-2 text-sm font-bold border border-gray-200 rounded-xl focus:outline-none focus:border-[#012980]"
@@ -318,10 +334,10 @@ export function ReferralView({ mode = 'auto' }) {
                 <button
                   type="button"
                   onClick={handleRedeemReferral}
-                  disabled={redeeming || (metrics.total_referral_earnings || 0) <= 0}
+                  disabled={redeeming || availableToRedeem <= 0}
                   className="px-4 py-2 bg-[#036e26] hover:bg-[#025a1f] text-white text-xs font-bold rounded-xl transition disabled:opacity-50 shrink-0"
                 >
-                  {redeeming ? 'Submitting...' : 'Redeem to Bank'}
+                  {redeeming ? 'Requesting...' : 'Raise Payout Request'}
                 </button>
               </div>
             </div>

@@ -507,7 +507,7 @@ router.put('/orders/:id/status', async (req, res) => {
     }
     const order = orderRes.rows[0];
 
-    // If transitioning to cancelled, reverse vendor credits atomically
+    // If transitioning to cancelled, reverse vendor credits & cancel per-item payouts + referrals
     if (status === 'cancelled' && order.status !== 'cancelled') {
       const vendorAccountingService = require('../services/vendorAccountingService');
       await vendorAccountingService.reverseVendorOrderCredit({
@@ -516,9 +516,18 @@ router.put('/orders/:id/status', async (req, res) => {
         reason: 'Order cancelled by Vendor',
         client
       });
+      const itemLifecycleService = require('../services/itemLifecycleService');
+      await itemLifecycleService.cancelOrderOrItem({
+        orderId: order.id,
+        orderNumber: order.order_number,
+        reason: 'Order cancelled by Vendor',
+        client
+      });
     }
 
     if (status === 'delivered' && order.status !== 'delivered') {
+      const itemLifecycleService = require('../services/itemLifecycleService');
+      await itemLifecycleService.markOrderDelivered({ orderId: order.id, client });
       const vendorAccountingService = require('../services/vendorAccountingService');
       await vendorAccountingService.scheduleReturnWindowRelease({
         orderId: order.id,
@@ -904,13 +913,103 @@ router.put('/bank-details', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+// --- Myntra-Style Per-Item Settlements & Vendor Payout Requests ---
+router.get('/settlements-overview', async (req, res) => {
+  try {
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    await itemLifecycleService.ensureTables();
+    await itemLifecycleService.syncMaturedItems();
+
+    const [itemsRes, reqsRes] = await Promise.all([
+      pool.query(
+        `SELECT * FROM order_item_financials
+         WHERE vendor_id = $1
+         ORDER BY created_at DESC`,
+        [req.vendorId]
+      ),
+      pool.query(
+        `SELECT * FROM vendor_payout_requests
+         WHERE vendor_id = $1
+         ORDER BY created_at DESC`,
+        [req.vendorId]
+      )
+    ]);
+
+    let lockedHoldAmount = 0;
+    let eligibleToRequestAmount = 0;
+    let requestedInAdminBucketAmount = 0;
+    let totalPaidAmount = 0;
+    let cancelledAmount = 0;
+
+    for (const item of itemsRes.rows) {
+      const net = parseFloat(item.vendor_net_amount || 0);
+      if (item.vendor_payout_status === 'locked') lockedHoldAmount += net;
+      else if (item.vendor_payout_status === 'eligible_to_request') eligibleToRequestAmount += net;
+      else if (item.vendor_payout_status === 'requested') requestedInAdminBucketAmount += net;
+      else if (item.vendor_payout_status === 'paid') totalPaidAmount += net;
+      else if (item.vendor_payout_status === 'cancelled') cancelledAmount += net;
+    }
+
+    res.json({
+      items: itemsRes.rows,
+      requests: reqsRes.rows,
+      summary: {
+        lockedHoldAmount: Math.round(lockedHoldAmount * 100) / 100,
+        eligibleToRequestAmount: Math.round(eligibleToRequestAmount * 100) / 100,
+        requestedInAdminBucketAmount: Math.round(requestedInAdminBucketAmount * 100) / 100,
+        totalPaidAmount: Math.round(totalPaidAmount * 100) / 100,
+        cancelledAmount: Math.round(cancelledAmount * 100) / 100,
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/settlements/request', async (req, res) => {
+  try {
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    const requestRow = await itemLifecycleService.raiseVendorPayoutRequest({
+      vendorId: req.vendorId,
+      itemIds: req.body?.item_ids || null
+    });
+    res.json({
+      request: requestRow,
+      message: `Payout request ${requestRow.request_uid} (₹${requestRow.net_payout_amount}) submitted to Admin for payment!`
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // --- Vendor Referrals ---
 router.get('/referrals', async (req, res) => {
   try {
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    await itemLifecycleService.syncMaturedItems();
+
     const referralAccountingService = require('../services/referralAccountingService');
     const data = await referralAccountingService.getVendorReferralData(req.vendorId, pool);
+
+    // Compute exact redeemable balance (return-completed approved rewards minus pending/paid payout_requests)
+    const payoutsRes = await pool.query(
+      `SELECT COALESCE(SUM(amount), 0) AS used_amt
+       FROM payout_requests
+       WHERE vendor_id = $1 AND status IN ('pending', 'paid')`,
+      [req.vendorId]
+    ).catch(() => ({ rows: [{ used_amt: 0 }] }));
+
+    const usedAmt = parseFloat(payoutsRes.rows[0]?.used_amt || 0);
+    const totalCompletedEarned = parseFloat(data.metrics.total_referral_earnings || 0);
+    const availableToRedeem = Math.max(0, Math.round((totalCompletedEarned - usedAmt) * 100) / 100);
+
     res.json({
       ...data,
+      metrics: {
+        ...data.metrics,
+        available_to_redeem: availableToRedeem,
+        requested_or_paid: Math.round(usedAmt * 100) / 100
+      },
       referrals: data.history,
       stats: {
         total: (data.metrics.total_vendor_referrals || 0) + (data.metrics.total_customer_referrals || 0),
@@ -925,28 +1024,62 @@ router.get('/referrals', async (req, res) => {
   }
 });
 
-// Separate Vendor Referral Payout Request -> goes to Admin Referral Payouts (never Vendor Settlements)
+// Separate Vendor Referral Payout Request -> inserts into payout_requests so Admin Referral Payouts gets it directly!
 router.post('/referrals/payout-request', async (req, res) => {
   try {
-    const amount = parseFloat(req.body.amount);
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    await itemLifecycleService.syncMaturedItems();
+
+    const amount = Math.round(parseFloat(req.body.amount || 0) * 100) / 100;
     if (!amount || amount <= 0) {
       return res.status(400).json({ error: 'Valid payout amount is required' });
     }
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS referral_payout_requests (
-        id SERIAL PRIMARY KEY,
-        vendor_id INTEGER,
-        user_id INTEGER,
-        amount NUMERIC(10,2) NOT NULL,
-        status VARCHAR(32) DEFAULT 'pending',
-        created_at TIMESTAMP DEFAULT NOW()
-      )
-    `);
-    const result = await pool.query(
-      `INSERT INTO referral_payout_requests (vendor_id, amount, status) VALUES ($1, $2, 'pending') RETURNING *`,
-      [req.vendorId, amount]
+
+    const vRes = await pool.query(
+      'SELECT id, name, store_name, bank_account_holder_name, bank_name, bank_account_number, bank_ifsc_code FROM vendors WHERE id = $1',
+      [req.vendorId]
     );
-    res.json({ request: result.rows[0], message: 'Referral payout request sent to Admin Referral Payouts.' });
+    if (!vRes.rows.length) return res.status(404).json({ error: 'Vendor not found' });
+    const vendor = vRes.rows[0];
+    if (!vendor.bank_account_number || !vendor.bank_ifsc_code) {
+      return res.status(400).json({ error: 'Please save your Bank Account details in My Settlements before requesting a referral payout.' });
+    }
+
+    const rewRes = await pool.query(
+      `SELECT COALESCE(SUM(reward_amount), 0) AS eligible_sum
+       FROM referral_rewards
+       WHERE referrer_type = 'vendor' AND referrer_id = $1 AND status IN ('approved', 'paid')`,
+      [req.vendorId]
+    );
+    const payoutsRes = await pool.query(
+      `SELECT COALESCE(SUM(amount), 0) AS used_sum
+       FROM payout_requests
+       WHERE vendor_id = $1 AND status IN ('pending', 'paid')`,
+      [req.vendorId]
+    );
+
+    const available = Math.max(0, Math.round((parseFloat(rewRes.rows[0]?.eligible_sum || 0) - parseFloat(payoutsRes.rows[0]?.used_sum || 0)) * 100) / 100);
+    if (amount > available) {
+      return res.status(400).json({
+        error: `Only ₹${available.toFixed(2)} is eligible (orders must be delivered & complete their return period first).`
+      });
+    }
+
+    const payoutId = `RP-V${req.vendorId}-${Date.now()}`;
+    const bankDetails = JSON.stringify({
+      holder_name: vendor.bank_account_holder_name || vendor.name,
+      bank_name: vendor.bank_name,
+      account_number: vendor.bank_account_number,
+      ifsc_code: vendor.bank_ifsc_code
+    });
+
+    const result = await pool.query(
+      `INSERT INTO payout_requests (payout_id, vendor_id, amount, bank_details, status)
+       VALUES ($1, $2, $3, $4, 'pending')
+       RETURNING *`,
+      [payoutId, req.vendorId, amount, bankDetails]
+    );
+    res.json({ request: result.rows[0], message: 'Referral payout request sent to Admin Referral Payouts!' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

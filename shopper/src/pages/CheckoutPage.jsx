@@ -502,6 +502,36 @@ export function CheckoutPage() {
               </div>
             </div>
 
+            {/* Mobile Price Breakdown Card (shows 4% Payment Gateway Fee clearly on mobile too) */}
+            <div className="lg:hidden bg-white p-5 rounded-3xl shadow-sm border border-gray-100 space-y-2.5 text-sm">
+              <h3 className="font-bold text-gray-900 text-base pb-2 border-b border-gray-100">Payment Summary</h3>
+              <div className="flex justify-between text-gray-600">
+                <span>Product Subtotal</span>
+                <span className="font-semibold text-gray-900">₹{subtotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-gray-600">
+                <span>Delivery Charges</span>
+                <span className="font-semibold text-gray-900">₹{deliveryCharge.toFixed(2)}</span>
+              </div>
+              {discount > 0 && (
+                <div className="flex justify-between text-emerald-600 font-semibold">
+                  <span>Coupon Discount</span>
+                  <span>-₹{discount.toFixed(2)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-gray-600">
+                <div>
+                  <span>Payment Gateway Fee ({platformFeePercent}%)</span>
+                  <p className="text-[11px] text-gray-400">Transaction &amp; payment processing charge</p>
+                </div>
+                <span className="font-semibold text-gray-900">₹{currentPlatformFee.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between font-extrabold text-gray-900 text-base pt-2 border-t border-gray-100">
+                <span>Grand Total</span>
+                <span className="text-brand-navy">₹{grandTotal.toFixed(2)}</span>
+              </div>
+            </div>
+
             {/* COD Info Banner */}
             {paymentMethod === 'cod' && (
               <div className="flex gap-4 bg-green-50 border border-green-200 shadow-sm rounded-2xl p-5">
@@ -584,7 +614,10 @@ export function CheckoutPage() {
                   </span>
                 </div>
                 <div className="flex justify-between text-xs sm:text-sm text-gray-600">
-                  <span>Platform Fee ({platformFeePercent}%)</span>
+                  <div>
+                    <span>Payment Gateway Fee ({platformFeePercent}%)</span>
+                    <p className="text-[10px] text-gray-400">Transaction &amp; payment processing charge</p>
+                  </div>
                   <span className="font-semibold text-gray-900">₹{currentPlatformFee.toFixed(2)}</span>
                 </div>
                 {discount > 0 && (

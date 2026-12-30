@@ -528,14 +528,17 @@ export function CartPage() {
                 </span>
               </div>
               <div className="flex justify-between text-[15px] text-gray-600">
-                <span className="flex items-center gap-1">
-                  Platform Fee ({platformFeePercent}%)
-                </span>
+                <div className="flex flex-col">
+                  <span className="flex items-center gap-1">
+                    Payment Gateway Fee ({platformFeePercent}%)
+                  </span>
+                  <span className="text-[11px] text-gray-400">Transaction processing charge</span>
+                </div>
                 <span className="font-medium text-[#0b162c]">
-                  {deliveryCharge > 0 ? (
+                  {subtotal > 0 ? (
                     `₹${calculatedPlatformFee.toFixed(2)}`
                   ) : (
-                    <span className="text-gray-400 text-xs font-medium">Requires delivery pincode</span>
+                    <span className="text-gray-400 text-xs font-medium">₹0.00</span>
                   )}
                 </span>
               </div>

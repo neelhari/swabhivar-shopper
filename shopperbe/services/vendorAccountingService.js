@@ -65,10 +65,10 @@ async function getVendorActiveCommissionRate(vendorId, client = pool) {
       if (setRes.rows[0]?.value && !isNaN(Number(setRes.rows[0].value))) {
         commissionPercent = parseFloat(Number(setRes.rows[0].value).toFixed(2));
       } else {
-        commissionPercent = 10.0;
+        commissionPercent = 5.0;
       }
     } catch {
-      commissionPercent = 10.0;
+      commissionPercent = 5.0;
     }
   }
 
@@ -268,111 +268,49 @@ async function processOrderVendorAccounting({ orderNumber, verifiedItems, orderI
         holdStatus: 'cod_pending_remittance'
       };
     } else {
-      // FOR PREPAID ORDERS:
-      // Check if any product in this vendor's items has a return policy window (e.g. 7 days)
+      // FOR ALL PREPAID ORDERS (both returnable & non-returnable):
+      // Hold vendor earnings until delivery + return_policy days complete, AND require Vendor Payout Request before Admin payout!
       const returnDays = await getVendorOrderMaxReturnDays(group.items, client);
+      const holdNote = returnDays > 0
+        ? `Held until delivery & ${returnDays}-day return window completion`
+        : 'Held until order delivery confirmation';
 
-      if (returnDays > 0) {
-        // Hold vendor earnings until delivery + return_policy days have elapsed
-        if (orderId) {
-          await client.query(`
-            INSERT INTO vendor_order_payouts 
-              (order_id, vendor_id, amount, status, hold_status, hold_reason)
-            VALUES 
-              ($1, $2, $3, 'pending', 'return_window_hold', $4)
-            ON CONFLICT DO NOTHING
-          `, [orderId, vid, netEarnings, `Held for ${returnDays}-day return policy window`]);
-        }
-
+      if (orderId) {
         await client.query(`
-          INSERT INTO vendor_transactions 
-            (vendor_id, type, amount, order_number, description, gross_amount, commission_percent, commission_amount, net_amount, debt_recovered)
+          INSERT INTO vendor_order_payouts 
+            (order_id, vendor_id, amount, status, hold_status, hold_reason)
           VALUES 
-            ($1, 'pending', $2, $3, $4, $5, $6, $7, $8, 0)
+            ($1, $2, $3, 'pending', 'return_window_hold', $4)
           ON CONFLICT DO NOTHING
-        `, [
-          vid,
-          netEarnings,
-          orderNumber,
-          `Order ${orderNumber} - ₹${grossAmount} gross, ${commissionPercent}% comm. Held for ${returnDays}-day return window.`,
-          grossAmount,
-          commissionPercent,
-          commissionAmount,
-          netEarnings
-        ]);
-
-        breakdownByVendor[vid] = {
-          ...vendorRateInfo,
-          ...financials,
-          items: group.items,
-          netCreditToWallet: 0,
-          pendingEarnings: netEarnings,
-          holdStatus: 'return_window_hold',
-          returnDays
-        };
-      } else {
-        // Non-returnable prepaid items: credit vendor wallet immediately
-        let debtRecovered = 0;
-        let netCreditToWallet = netEarnings;
-        let remainingDebt = currentDebt;
-
-        if (currentDebt > 0) {
-          debtRecovered = Math.min(netEarnings, currentDebt);
-          debtRecovered = Math.round(debtRecovered * 100) / 100;
-          netCreditToWallet = Math.round((netEarnings - debtRecovered) * 100) / 100;
-          remainingDebt = Math.round((currentDebt - debtRecovered) * 100) / 100;
-        }
-
-        await client.query(`
-          UPDATE vendors 
-          SET wallet_balance = COALESCE(wallet_balance, 0) + $1,
-              outstanding_debt = $2
-          WHERE id = $3
-        `, [netCreditToWallet, remainingDebt, vid]);
-
-        let description = `Order ${orderNumber} - ${group.items.length} item(s) (₹${grossAmount} gross, ${commissionPercent}% comm)`;
-        if (debtRecovered > 0) {
-          description += ` [₹${debtRecovered} debt recovered]`;
-        }
-
-        await client.query(`
-          INSERT INTO vendor_transactions 
-            (vendor_id, type, amount, order_number, description, gross_amount, commission_percent, commission_amount, net_amount, debt_recovered)
-          VALUES 
-            ($1, 'credit', $2, $3, $4, $5, $6, $7, $8, $9)
-          ON CONFLICT (vendor_id, order_number, type) WHERE type = 'credit' AND order_number IS NOT NULL
-          DO NOTHING
-        `, [
-          vid,
-          netCreditToWallet,
-          orderNumber,
-          description,
-          grossAmount,
-          commissionPercent,
-          commissionAmount,
-          netEarnings,
-          debtRecovered
-        ]);
-
-        if (orderId) {
-          await client.query(`
-            INSERT INTO vendor_order_payouts 
-              (order_id, vendor_id, amount, status, hold_status)
-            VALUES 
-              ($1, $2, $3, 'pending', 'released')
-            ON CONFLICT DO NOTHING
-          `, [orderId, vid, netEarnings]);
-        }
-
-        breakdownByVendor[vid] = {
-          ...vendorRateInfo,
-          ...financials,
-          items: group.items,
-          netCreditToWallet,
-          debtRecovered,
-          remainingDebt
-        };
+        `, [orderId, vid, netEarnings, holdNote]);
       }
+
+      await client.query(`
+        INSERT INTO vendor_transactions 
+          (vendor_id, type, amount, order_number, description, gross_amount, commission_percent, commission_amount, net_amount, debt_recovered)
+        VALUES 
+          ($1, 'pending', $2, $3, $4, $5, $6, $7, $8, 0)
+        ON CONFLICT DO NOTHING
+      `, [
+        vid,
+        netEarnings,
+        orderNumber,
+        `Order ${orderNumber} - ₹${grossAmount} product gross, ${commissionPercent}% comm. ${holdNote}.`,
+        grossAmount,
+        commissionPercent,
+        commissionAmount,
+        netEarnings
+      ]);
+
+      breakdownByVendor[vid] = {
+        ...vendorRateInfo,
+        ...financials,
+        items: group.items,
+        netCreditToWallet: 0,
+        pendingEarnings: netEarnings,
+        holdStatus: 'return_window_hold',
+        returnDays
+      };
     }
   }
 
@@ -711,86 +649,13 @@ async function scheduleReturnWindowRelease({ orderId, items = [], client = pool 
  * and credits the vendor's wallet (respecting outstanding debt & excluding cancelled/open returns).
  */
 async function releaseEligibleReturnHolds() {
-  const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-    const dueRes = await client.query(`
-      SELECT vop.*, o.order_number, o.status AS order_status, v.outstanding_debt
-      FROM vendor_order_payouts vop
-      JOIN orders o ON vop.order_id = o.id
-      JOIN vendors v ON vop.vendor_id = v.id
-      WHERE vop.hold_status = 'return_window_hold'
-        AND vop.status = 'pending'
-        AND vop.eligible_at IS NOT NULL
-        AND vop.eligible_at <= NOW()
-        AND LOWER(COALESCE(o.status, '')) != 'cancelled'
-      FOR UPDATE OF vop
-    `);
-
-    for (const payout of dueRes.rows) {
-      // Skip if there is an active non-rejected return request on this order
-      const openReturn = await client.query(`
-        SELECT id FROM order_returns
-        WHERE order_id = $1 AND vendor_id = $2
-          AND status NOT IN ('Return Rejected', 'Closed')
-        LIMIT 1
-      `, [payout.order_id, payout.vendor_id]);
-      if (openReturn.rows.length > 0) continue;
-
-      const vid = payout.vendor_id;
-      const netEarnings = parseFloat(payout.amount || 0);
-      const currentDebt = parseFloat(payout.outstanding_debt || 0);
-
-      let debtRecovered = 0;
-      let netCreditToWallet = netEarnings;
-      let remainingDebt = currentDebt;
-      if (currentDebt > 0) {
-        debtRecovered = Math.min(netEarnings, currentDebt);
-        debtRecovered = Math.round(debtRecovered * 100) / 100;
-        netCreditToWallet = Math.round((netEarnings - debtRecovered) * 100) / 100;
-        remainingDebt = Math.round((currentDebt - debtRecovered) * 100) / 100;
-      }
-
-      await client.query(`
-        UPDATE vendors
-        SET wallet_balance = COALESCE(wallet_balance, 0) + $1,
-            outstanding_debt = $2
-        WHERE id = $3
-      `, [netCreditToWallet, remainingDebt, vid]);
-
-      await client.query(`
-        UPDATE vendor_order_payouts
-        SET hold_status = 'released',
-            hold_reason = 'Return policy window completed',
-            updated_at = NOW()
-        WHERE id = $1
-      `, [payout.id]);
-
-      await client.query(`
-        INSERT INTO vendor_transactions
-          (vendor_id, type, amount, order_number, description, net_amount, debt_recovered)
-        VALUES
-          ($1, 'credit', $2, $3, $4, $5, $6)
-        ON CONFLICT (vendor_id, order_number, type) WHERE type = 'credit' AND order_number IS NOT NULL
-        DO NOTHING
-      `, [
-        vid,
-        netCreditToWallet,
-        payout.order_number,
-        `Order ${payout.order_number} - Return window completed & credited to wallet`,
-        netEarnings,
-        debtRecovered
-      ]);
-    }
-
-    await client.query('COMMIT');
-    return { releasedCount: dueRes.rows.length };
+    const itemLifecycleService = require('./itemLifecycleService');
+    const releasedCount = await itemLifecycleService.syncMaturedItems();
+    return { releasedCount };
   } catch (err) {
-    await client.query('ROLLBACK');
     console.error('releaseEligibleReturnHolds error:', err.message);
     return { releasedCount: 0 };
-  } finally {
-    client.release();
   }
 }
 

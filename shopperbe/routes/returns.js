@@ -684,6 +684,19 @@ router.put('/vendor/:id/status', vendorAuth, async (req, res) => {
 
     const currentReturn = retRes.rows[0];
 
+    if (['Return Approved', 'Product Received', 'Return Received', 'Refund Processing', 'Refund Completed'].includes(status)) {
+      let retItems = currentReturn.items;
+      if (typeof retItems === 'string') { try { retItems = JSON.parse(retItems); } catch { retItems = null; } }
+      const itemLifecycleService = require('../services/itemLifecycleService');
+      await itemLifecycleService.markItemsReturned({
+        orderId: currentReturn.order_id,
+        vendorId: currentReturn.vendor_id || null,
+        returnedItems: Array.isArray(retItems) ? retItems : null,
+        reason: `Order return (${status})`,
+        client
+      });
+    }
+
     const updatedRes = await client.query(`
       UPDATE order_returns 
       SET status = $1,
@@ -702,6 +715,17 @@ router.put('/vendor/:id/status', vendorAuth, async (req, res) => {
 
     if (status === 'Return Rejected') {
       await vendorAccountingService.releaseOrderEarningsHold(currentReturn.order_id, req.vendorId, client);
+    } else if (['Return Approved', 'Product Received', 'Return Received', 'Refund Initiated', 'Refund Completed'].includes(status)) {
+      let retItems = currentReturn.items;
+      if (typeof retItems === 'string') { try { retItems = JSON.parse(retItems); } catch { retItems = null; } }
+      const itemLifecycleService = require('../services/itemLifecycleService');
+      await itemLifecycleService.markItemsReturned({
+        orderId: currentReturn.order_id,
+        vendorId: req.vendorId,
+        returnedItems: Array.isArray(retItems) ? retItems : null,
+        reason: `Order return (${status})`,
+        client
+      });
     }
 
     const vRes = await client.query('SELECT store_name, name FROM vendors WHERE id = $1', [req.vendorId]);
@@ -1067,6 +1091,19 @@ router.put('/admin/:id/status', adminAuth, async (req, res) => {
     const transferDate = refund_transfer_date ? new Date(refund_transfer_date) : (status === 'Refund Completed' ? new Date() : currentReturn.refund_transfer_date);
     const notes = admin_notes ? admin_notes.trim() : currentReturn.admin_notes;
     const remarks = admin_remarks ? admin_remarks.trim() : currentReturn.admin_remarks;
+
+    if (['Return Approved', 'Product Received', 'Return Received', 'Refund Processing', 'Refund Completed'].includes(status)) {
+      let retItems = currentReturn.items;
+      if (typeof retItems === 'string') { try { retItems = JSON.parse(retItems); } catch { retItems = null; } }
+      const itemLifecycleService = require('../services/itemLifecycleService');
+      await itemLifecycleService.markItemsReturned({
+        orderId: currentReturn.order_id,
+        vendorId: currentReturn.vendor_id || null,
+        returnedItems: Array.isArray(retItems) ? retItems : null,
+        reason: `Order return (${status})`,
+        client
+      });
+    }
 
     const updatedRes = await client.query(`
       UPDATE order_returns 

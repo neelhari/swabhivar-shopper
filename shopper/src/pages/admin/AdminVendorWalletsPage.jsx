@@ -11,8 +11,10 @@ const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/a
 export function AdminVendorWalletsPage() {
   const [vendors, setVendors] = useState([]);
   const [payouts, setPayouts] = useState([]);
+  const [payoutRequests, setPayoutRequests] = useState([]);
+  const [settlingReqId, setSettlingReqId] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('vendors'); // 'vendors' | 'ledger'
+  const [activeTab, setActiveTab] = useState('requests'); // 'requests' (Admin Bucket) | 'vendors' | 'ledger'
   
   // Filters & Search
   const [searchTerm, setSearchTerm] = useState('');
@@ -50,10 +52,15 @@ export function AdminVendorWalletsPage() {
       const token = localStorage.getItem('token');
       const headers = { 'Authorization': `Bearer ${token}` };
 
-      const [vendorsRes, payoutsRes] = await Promise.all([
+      const [vendorsRes, payoutsRes, reqsRes] = await Promise.all([
         fetch(`${BACKEND_URL}/admin/vendors`, { headers }).then(r => r.json()),
-        fetch(`${BACKEND_URL}/admin/vendor-payouts`, { headers }).then(r => r.json())
+        fetch(`${BACKEND_URL}/admin/vendor-payouts`, { headers }).then(r => r.json()),
+        fetch(`${BACKEND_URL}/admin/vendor-payout-requests`, { headers }).then(r => r.json()).catch(() => ({ requests: [] }))
       ]);
+
+      if (reqsRes && Array.isArray(reqsRes.requests)) {
+        setPayoutRequests(reqsRes.requests);
+      }
 
       if (vendorsRes.vendors) {
         setVendors(vendorsRes.vendors.filter(v => v.status === 'approved'));
@@ -167,6 +174,34 @@ export function AdminVendorWalletsPage() {
       return matchesVendor && matchesType && matchesDate;
     });
   }, [payouts, ledgerVendorFilter, ledgerTypeFilter, ledgerStartDate, ledgerEndDate]);
+
+  const handleSettleVendorRequest = async (reqRow) => {
+    const utr = window.prompt(
+      `Enter Bank Transfer UTR / Reference for ${reqRow.store_name || reqRow.vendor_name} (₹${parseFloat(reqRow.net_payout_amount).toLocaleString('en-IN')}):`,
+      ''
+    );
+    if (utr === null) return;
+    setSettlingReqId(reqRow.id);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`${BACKEND_URL}/admin/vendor-payout-requests/${reqRow.id}/pay`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ utr_reference: utr.trim() })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to settle request');
+      toast.success(data.message || 'Vendor payout request settled!');
+      await fetchData();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSettlingReqId(null);
+    }
+  };
 
   // Open Payout Drawer and fetch fresh vendor bank details from backend
   const openPayoutDrawer = async (vendor) => {
@@ -383,7 +418,17 @@ export function AdminVendorWalletsPage() {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex border-b border-slate-200 gap-6 text-sm font-semibold">
+      <div className="flex flex-wrap border-b border-slate-200 gap-6 text-sm font-semibold">
+        <button
+          onClick={() => setActiveTab('requests')}
+          className={`pb-3 transition-colors relative flex items-center gap-2 ${activeTab === 'requests' ? 'text-[#fe6603] border-b-2 border-[#fe6603]' : 'text-slate-500 hover:text-slate-800'}`}
+        >
+          <Send className="w-4 h-4" />
+          <span>Vendor Payout Requests (Admin Bucket)</span>
+          <span className="text-xs bg-orange-100 text-[#fe6603] px-2 py-0.5 rounded-full font-extrabold">
+            {payoutRequests.filter(r => r.status === 'pending').length}
+          </span>
+        </button>
         <button
           onClick={() => setActiveTab('vendors')}
           className={`pb-3 transition-colors relative flex items-center gap-2 ${activeTab === 'vendors' ? 'text-[#fe6603] border-b-2 border-[#fe6603]' : 'text-slate-500 hover:text-slate-800'}`}
@@ -397,10 +442,100 @@ export function AdminVendorWalletsPage() {
           className={`pb-3 transition-colors relative flex items-center gap-2 ${activeTab === 'ledger' ? 'text-[#fe6603] border-b-2 border-[#fe6603]' : 'text-slate-500 hover:text-slate-800'}`}
         >
           <FileText className="w-4 h-4" />
-          <span>Platform Transaction Ledger & Reports</span>
+          <span>Platform Transaction Ledger &amp; Reports</span>
           <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-medium">{payouts.length}</span>
         </button>
       </div>
+
+      {/* TAB 0: VENDOR PAYOUT REQUESTS (ADMIN BUCKET — ONLY AFTER RETURN COMPLETION & VENDOR REQUEST) */}
+      {activeTab === 'requests' && (
+        <div className="space-y-4">
+          <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-4 text-xs text-blue-950">
+            <strong>Request-Only Admin Bucket:</strong> Items appear here <em>only after</em> the order is delivered, its return period is completed without cancellation/return, <strong>and the vendor raises a Payout Request</strong>.
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            {payoutRequests.length === 0 ? (
+              <div className="py-16 text-center text-slate-400 text-sm">
+                No vendor payout requests raised yet. Once a vendor requests payout for return-completed items, it will appear here.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {payoutRequests.map((reqRow) => {
+                  let snapItems = reqRow.items_snapshot || [];
+                  if (typeof snapItems === 'string') { try { snapItems = JSON.parse(snapItems); } catch { snapItems = []; } }
+                  let bankSnap = reqRow.bank_snapshot || {};
+                  if (typeof bankSnap === 'string') { try { bankSnap = JSON.parse(bankSnap); } catch { bankSnap = {}; } }
+                  return (
+                    <div key={reqRow.id} className="p-5 hover:bg-slate-50/60 space-y-3">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-extrabold text-sm text-slate-900">{reqRow.request_uid}</span>
+                            <span className="font-bold text-sm text-[#012980]">{reqRow.store_name || reqRow.vendor_name}</span>
+                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                              reqRow.status === 'paid' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              {reqRow.status}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500">
+                            Requested on {new Date(reqRow.created_at).toLocaleString('en-IN')} • {reqRow.item_count} return-completed item(s)
+                          </p>
+                          <p className="text-xs text-slate-700 font-mono">
+                            Bank: {bankSnap.bank_name || reqRow.bank_name || '—'} | A/C: {bankSnap.account_number || reqRow.bank_account_number || '—'} | IFSC: {bankSnap.ifsc_code || reqRow.bank_ifsc_code || '—'} ({bankSnap.holder_name || reqRow.bank_account_holder_name || reqRow.vendor_name})
+                          </p>
+                          {reqRow.utr_reference && (
+                            <p className="text-xs font-bold text-emerald-700 font-mono">UTR: {reqRow.utr_reference}</p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-4">
+                          <div className="text-right">
+                            <p className="text-[10px] font-bold text-slate-400 uppercase">Net Payable</p>
+                            <p className="text-xl font-black text-emerald-700">₹{parseFloat(reqRow.net_payout_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
+                            <p className="text-[10px] text-slate-400">
+                              Product Gross: ₹{parseFloat(reqRow.gross_product_amount || 0).toFixed(2)} | Comm: -₹{parseFloat(reqRow.commission_amount || 0).toFixed(2)}
+                            </p>
+                          </div>
+                          {reqRow.status === 'pending' && (
+                            <button
+                              type="button"
+                              onClick={() => handleSettleVendorRequest(reqRow)}
+                              disabled={settlingReqId === reqRow.id}
+                              className="px-4 py-2.5 rounded-xl bg-[#036e26] hover:bg-[#025a1f] text-white text-xs font-extrabold shadow-sm transition disabled:opacity-50"
+                            >
+                              {settlingReqId === reqRow.id ? 'Paying...' : `Pay ₹${parseFloat(reqRow.net_payout_amount).toLocaleString('en-IN')}`}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Product-wise breakdown inside request */}
+                      {Array.isArray(snapItems) && snapItems.length > 0 && (
+                        <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                          <p className="text-[10px] font-bold text-slate-500 uppercase mb-1.5">Items Included in This Request</p>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                            {snapItems.map((si, idx) => (
+                              <div key={si.id || idx} className="bg-white px-3 py-2 rounded-lg border border-slate-200/80 flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="font-bold text-slate-800 truncate">{si.product_name}</p>
+                                  <p className="text-[10px] text-slate-400 font-mono">{si.unit_uid || si.order_number}</p>
+                                </div>
+                                <span className="font-extrabold text-emerald-700 shrink-0">₹{parseFloat(si.vendor_net_amount || 0).toFixed(2)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* TAB 1: VENDOR FINANCIAL MANAGEMENT TABLE */}
       {activeTab === 'vendors' && (

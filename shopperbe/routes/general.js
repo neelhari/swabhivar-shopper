@@ -320,11 +320,22 @@ router.post('/orders', async (req, res) => {
       ]
     );
 
-    // Call reusable vendor accounting service for subscription commission, debt recovery & credit
+    // Call reusable vendor accounting service for subscription commission & hold
     const vendorAccounting = await vendorAccountingService.processOrderVendorAccounting({
       orderNumber,
       verifiedItems: verified.verifiedItems,
       orderId: result.rows[0].id,
+      paymentMethod: pMethod,
+      client
+    });
+
+    // Create Myntra-style per-dress settlement rows (strictly on product price ONLY, held until delivery + return completion)
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    await itemLifecycleService.createOrderItemFinancials({
+      orderId: result.rows[0].id,
+      orderNumber,
+      customerId: null,
+      verifiedItems: verified.verifiedItems,
       paymentMethod: pMethod,
       client
     });

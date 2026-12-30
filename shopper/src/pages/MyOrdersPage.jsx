@@ -72,6 +72,54 @@ export function MyOrdersPage() {
   const [reviewRatings, setReviewRatings] = useState({});
   const [submittingReview, setSubmittingReview] = useState(false);
 
+  // Myntra-style Per-Item Cancel Modal
+  const [cancelOrderModal, setCancelOrderModal] = useState(null);
+  const [cancelModalItems, setCancelModalItems] = useState([]);
+  const [loadingCancelItems, setLoadingCancelItems] = useState(false);
+  const [cancellingItemId, setCancellingItemId] = useState(null);
+
+  const openCancelModal = async (order) => {
+    setCancelOrderModal(order);
+    setLoadingCancelItems(true);
+    setCancelModalItems([]);
+    try {
+      const res = await api.get(`/auth/orders/${order.id}/items`);
+      setCancelModalItems(res.data?.items || []);
+    } catch {
+      setCancelModalItems([]);
+    } finally {
+      setLoadingCancelItems(false);
+    }
+  };
+
+  const handleCancelSingleOrAll = async (orderId, itemFinancialId = null) => {
+    setCancellingItemId(itemFinancialId || 'ALL');
+    try {
+      const res = await api.post(`/auth/orders/${orderId}/cancel`, {
+        item_financial_id: itemFinancialId || undefined,
+        reason: 'Cancelled by customer'
+      });
+      toast.success(res.data?.message || 'Cancelled successfully!');
+      if (itemFinancialId) {
+        const refreshed = await api.get(`/auth/orders/${orderId}/items`);
+        const nextItems = refreshed.data?.items || [];
+        setCancelModalItems(nextItems);
+        if (nextItems.every(i => i.item_status === 'cancelled')) {
+          setCancelOrderModal(null);
+        }
+      } else {
+        setCancelOrderModal(null);
+      }
+      const ordRes = await api.get('/auth/orders');
+      if (Array.isArray(ordRes.data)) setOrders(ordRes.data);
+      else if (ordRes.data?.orders) setOrders(ordRes.data.orders);
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to cancel');
+    } finally {
+      setCancellingItemId(null);
+    }
+  };
+
   // Message Form
   const [newMessage, setNewMessage] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
@@ -738,6 +786,14 @@ export function MyOrdersPage() {
                     </button>
                   ) : null}
 
+                  {['pending', 'ordered', 'paid'].includes(String(order.status || 'pending').toLowerCase()) && (
+                    <button
+                      onClick={() => openCancelModal(order)}
+                      className="flex items-center justify-center gap-1.5 bg-red-50 text-red-700 border border-red-200 px-4 py-2 rounded-xl text-xs font-bold hover:bg-red-100 transition-colors shadow-sm"
+                    >
+                      Cancel Item / Order
+                    </button>
+                  )}
                   <button onClick={() => openInvoice(order)}
                     className="flex items-center justify-center gap-2 bg-white text-brand-navy border border-brand-navy/30 px-4 py-2 rounded-xl text-xs font-bold hover:bg-blue-50 transition-colors shadow-sm">
                     <FileText className="w-3.5 h-3.5 text-brand-navy" /> Invoice
@@ -760,6 +816,74 @@ export function MyOrdersPage() {
           })
         )}
       </div>
+
+      {/* MODAL: MYNTRA-STYLE PER-DRESS / ORDER CANCELLATION */}
+      {cancelOrderModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 space-y-4 my-8">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Cancel Items or Order</h3>
+                <p className="text-xs text-gray-500">Order #{cancelOrderModal.order_number || cancelOrderModal.id} • Each item can be cancelled separately</p>
+              </div>
+              <button onClick={() => setCancelOrderModal(null)} className="p-1 rounded-full text-gray-400 hover:text-gray-700">✕</button>
+            </div>
+
+            {loadingCancelItems ? (
+              <div className="py-8 text-center text-xs text-gray-400">Loading individual items...</div>
+            ) : cancelModalItems.length > 0 ? (
+              <div className="space-y-2.5 max-h-[55vh] overflow-y-auto pr-1">
+                {cancelModalItems.map((it) => (
+                  <div key={it.id} className="p-3.5 rounded-2xl bg-gray-50 border border-gray-200 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-bold text-xs sm:text-sm text-gray-900 truncate">
+                        {it.product_name} <span className="text-gray-400 font-normal">#{it.unit_index}</span>
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        ₹{parseFloat(it.product_amount || 0).toFixed(2)} {it.variant_label ? `• ${it.variant_label}` : ''}
+                      </p>
+                    </div>
+                    {it.item_status === 'cancelled' ? (
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-100 text-red-700 shrink-0">
+                        Cancelled
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={cancellingItemId !== null}
+                        onClick={() => handleCancelSingleOrAll(cancelOrderModal.id, it.id)}
+                        className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shrink-0 disabled:opacity-50"
+                      >
+                        {cancellingItemId === it.id ? 'Cancelling...' : 'Cancel This Item'}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-gray-500">Click below to cancel this entire pending order.</p>
+            )}
+
+            <div className="flex gap-2 pt-2 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setCancelOrderModal(null)}
+                className="flex-1 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                disabled={cancellingItemId !== null}
+                onClick={() => handleCancelSingleOrAll(cancelOrderModal.id, null)}
+                className="flex-1 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {cancellingItemId === 'ALL' ? 'Cancelling All...' : 'Cancel Entire Order'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL: RAPIDO-STYLE PRODUCT REVIEW */}
       {reviewOrder && (

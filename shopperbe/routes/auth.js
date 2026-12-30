@@ -835,7 +835,7 @@ router.post('/orders', authMiddleware, async (req, res) => {
       ]
     );
 
-    // Call reusable vendor accounting service for subscription commission, debt recovery & credit
+    // Call reusable vendor accounting service for subscription commission, debt recovery & hold
     const vendorAccounting = await vendorAccountingService.processOrderVendorAccounting({
       orderNumber,
       verifiedItems: verified.verifiedItems,
@@ -847,20 +847,17 @@ router.post('/orders', authMiddleware, async (req, res) => {
     // Fetch user email for customer confirmation
     const userRes = await client.query('SELECT email, referred_by FROM users WHERE id = $1', [req.user.id]);
     const userEmail = userRes.rows[0]?.email || address?.email;
-    const referredBy = userRes.rows[0]?.referred_by;
 
-    // Referral reward for the person who referred this customer (calculated from Admin customer_referral_percent)
-    try {
-      const referralAccountingService = require('../services/referralAccountingService');
-      await referralAccountingService.recordCustomerOrderReward({
-        orderNumber,
-        customerId: req.user.id,
-        orderTotal: total,
-        client
-      });
-    } catch (refErr) {
-      console.error('Order referral reward calculation error:', refErr);
-    }
+    // Create Myntra-style per-dress settlement & referral rows (strictly on product price ONLY, held until delivery + return completion)
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    await itemLifecycleService.createOrderItemFinancials({
+      orderId: result.rows[0].id,
+      orderNumber,
+      customerId: req.user.id,
+      verifiedItems: verified.verifiedItems,
+      paymentMethod: pMethod,
+      client
+    });
 
     await client.query('COMMIT');
 
@@ -895,6 +892,75 @@ router.post('/orders', authMiddleware, async (req, res) => {
     await client.query('ROLLBACK');
     console.error('Order placement error:', err);
     res.status(500).json({ error: 'Failed to place order' });
+  } finally {
+    client.release();
+  }
+});
+
+// GET /api/auth/orders/:orderId/items - Myntra-style per-dress items for an order
+router.get('/orders/:orderId/items', authMiddleware, async (req, res) => {
+  try {
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    await itemLifecycleService.ensureTables();
+    await itemLifecycleService.syncMaturedItems();
+
+    const ordCheck = await pool.query('SELECT id FROM orders WHERE id = $1 AND user_id = $2', [req.params.orderId, req.user.id]);
+    if (ordCheck.rows.length === 0) return res.status(404).json({ error: 'Order not found' });
+
+    const itemsRes = await pool.query(
+      'SELECT * FROM order_item_financials WHERE order_id = $1 ORDER BY unit_index ASC',
+      [req.params.orderId]
+    );
+    res.json({ items: itemsRes.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/auth/orders/:orderId/cancel - Customer cancels either 1 specific dress (item_financial_id) or whole pending order
+router.post('/orders/:orderId/cancel', authMiddleware, async (req, res) => {
+  const { item_financial_id, reason = 'Cancelled by customer' } = req.body || {};
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const ordRes = await client.query(
+      'SELECT * FROM orders WHERE id = $1 AND user_id = $2 FOR UPDATE',
+      [req.params.orderId, req.user.id]
+    );
+    if (ordRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Order not found' });
+    }
+    const order = ordRes.rows[0];
+    if (!['pending', 'ordered', 'paid'].includes(String(order.status || 'pending').toLowerCase())) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Order cannot be cancelled after dispatch. Please use Return after delivery.' });
+    }
+
+    const itemLifecycleService = require('../services/itemLifecycleService');
+    if (item_financial_id) {
+      const cancelledItem = await itemLifecycleService.cancelOrderOrItem({
+        orderId: order.id,
+        itemFinancialId: parseInt(item_financial_id, 10),
+        reason,
+        client
+      });
+      await client.query('COMMIT');
+      return res.json({ success: true, cancelledItem, message: 'Selected item cancelled! Its vendor payout and referral reward have been cancelled.' });
+    }
+
+    await client.query(`UPDATE orders SET status = 'cancelled' WHERE id = $1`, [order.id]);
+    await itemLifecycleService.cancelOrderOrItem({
+      orderId: order.id,
+      orderNumber: order.order_number,
+      reason,
+      client
+    });
+    await client.query('COMMIT');
+    res.json({ success: true, message: 'Order cancelled! Associated vendor payout and referral reward have been cancelled.' });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: err.message });
   } finally {
     client.release();
   }

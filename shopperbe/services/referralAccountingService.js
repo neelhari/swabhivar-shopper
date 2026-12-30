@@ -80,14 +80,14 @@ class ReferralAccountingService {
     const rewardAmount = parseFloat((eligibleAmount * (percent / 100)).toFixed(2));
     if (rewardAmount <= 0) return null;
 
-    // 6. Idempotent insertion into referral_rewards table
+    // 6. Idempotent insertion into referral_rewards table in 'pending' status (held until delivery + return window completion)
     const insertRewardRes = await client.query(
       `INSERT INTO referral_rewards (
         referrer_type, referrer_id, referral_code,
         referred_type, referred_id, event_type, event_reference,
         eligible_amount, reward_percent, reward_amount, status, notes
       ) VALUES (
-        $1, $2, $3, 'customer', $4, 'customer_order', $5, $6, $7, $8, 'approved', $9
+        $1, $2, $3, 'customer', $4, 'customer_order', $5, $6, $7, $8, 'pending', $9
       ) ON CONFLICT (referrer_type, referrer_id, event_type, event_reference) DO NOTHING
       RETURNING *`,
       [
@@ -99,59 +99,15 @@ class ReferralAccountingService {
         eligibleAmount,
         percent,
         rewardAmount,
-        `Customer referral reward (${percent}%) on order ${orderNumber}`
+        `Customer referral reward (${percent}%) on product amount of order ${orderNumber} (held until delivery & return completion)`
       ]
     );
 
-    // If already exists, do not double-credit wallet
     if (insertRewardRes.rows.length === 0) {
-      console.log(`[Referral] Duplicate reward attempt blocked for order ${orderNumber}`);
       return null;
     }
 
-    const rewardRecord = insertRewardRes.rows[0];
-
-    // 7. Credit wallet & log transaction in appropriate ledger
-    if (referrerType === 'vendor') {
-      await client.query(
-        `INSERT INTO vendor_transactions (
-          vendor_id, type, amount, order_number, description, gross_amount, net_amount
-        ) VALUES (
-          $1, 'credit', $2, $3, $4, $2, $2
-        ) ON CONFLICT (vendor_id, order_number, type) WHERE type = 'credit' AND order_number IS NOT NULL DO NOTHING`,
-        [
-          referrerId,
-          rewardAmount,
-          orderNumber,
-          `Referral reward (${percent}%) from customer order ${orderNumber}`
-        ]
-      );
-      await client.query(
-        'UPDATE vendors SET wallet_balance = COALESCE(wallet_balance, 0) + $1 WHERE id = $2',
-        [rewardAmount, referrerId]
-      );
-    } else {
-      await client.query(
-        `INSERT INTO user_wallet_transactions (
-          user_id, type, amount, reference_id, description, referral_percent
-        ) VALUES (
-          $1, 'credit', $2, $3, $4, $5
-        )`,
-        [
-          referrerId,
-          rewardAmount,
-          orderNumber,
-          `Referral reward (${percent}%) from order ${orderNumber}`,
-          percent
-        ]
-      );
-      await client.query(
-        'UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + $1 WHERE id = $2',
-        [rewardAmount, referrerId]
-      );
-    }
-
-    return rewardRecord;
+    return insertRewardRes.rows[0];
   }
 
   /**
@@ -282,6 +238,10 @@ class ReferralAccountingService {
    * @param {number} vendorId Authenticated vendor ID
    */
   async getVendorReferralData(vendorId, client = pool) {
+    try {
+      const itemLifecycleService = require('./itemLifecycleService');
+      await itemLifecycleService.syncMaturedItems(client);
+    } catch {}
     const vRes = await client.query('SELECT id, name, store_name, referral_code, wallet_balance FROM vendors WHERE id = $1', [vendorId]);
     if (vRes.rows.length === 0) throw new Error('Vendor not found');
     const vendor = vRes.rows[0];
@@ -374,6 +334,9 @@ class ReferralAccountingService {
             applied_percentage: parseFloat(r.reward_percent || 0),
             reward_amount: parseFloat(r.reward_amount || 0),
             reward_status: r.status,
+            status: r.status,
+            referral_status: r.status === 'cancelled' ? 'Cancelled' : r.status === 'pending' ? 'Held (Return Window)' : r.status === 'paid' ? 'Paid' : 'Eligible',
+            cancellation_reason: r.cancellation_reason || null,
             payment_reference: r.payout_reference || r.event_reference || null,
             created_at: r.created_at
           });
@@ -421,6 +384,9 @@ class ReferralAccountingService {
             applied_percentage: parseFloat(r.reward_percent || 0),
             reward_amount: parseFloat(r.reward_amount || 0),
             reward_status: r.status,
+            status: r.status,
+            referral_status: r.status === 'cancelled' ? 'Cancelled' : r.status === 'pending' ? 'Held (Return Window)' : r.status === 'paid' ? 'Paid' : 'Eligible',
+            cancellation_reason: r.cancellation_reason || null,
             payment_reference: r.payout_reference || r.event_reference || null,
             created_at: r.created_at
           });
@@ -500,6 +466,10 @@ class ReferralAccountingService {
    * @param {number} userId Authenticated user (customer) ID
    */
   async getCustomerReferralData(userId, client = pool) {
+    try {
+      const itemLifecycleService = require('./itemLifecycleService');
+      await itemLifecycleService.syncMaturedItems(client);
+    } catch {}
     const uRes = await client.query('SELECT id, name, email, phone, referral_code, wallet_balance FROM users WHERE id = $1', [userId]);
     if (uRes.rows.length === 0) throw new Error('Customer not found');
     const user = uRes.rows[0];
@@ -580,6 +550,9 @@ class ReferralAccountingService {
             applied_percentage: parseFloat(r.reward_percent || 0),
             reward_amount: parseFloat(r.reward_amount || 0),
             reward_status: r.status,
+            status: r.status,
+            referral_status: r.status === 'cancelled' ? 'Cancelled' : r.status === 'pending' ? 'Held (Return Window)' : r.status === 'paid' ? 'Paid' : 'Eligible',
+            cancellation_reason: r.cancellation_reason || null,
             payment_reference: r.payout_reference || r.event_reference || null,
             created_at: r.created_at
           });
@@ -626,6 +599,9 @@ class ReferralAccountingService {
             applied_percentage: parseFloat(r.reward_percent || 0),
             reward_amount: parseFloat(r.reward_amount || 0),
             reward_status: r.status,
+            status: r.status,
+            referral_status: r.status === 'cancelled' ? 'Cancelled' : r.status === 'pending' ? 'Held (Return Window)' : r.status === 'paid' ? 'Paid' : 'Eligible',
+            cancellation_reason: r.cancellation_reason || null,
             payment_reference: r.payout_reference || r.event_reference || null,
             created_at: r.created_at
           });

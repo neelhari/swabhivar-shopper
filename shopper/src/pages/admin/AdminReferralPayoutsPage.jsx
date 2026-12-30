@@ -138,6 +138,32 @@ export function AdminReferralPayoutsPage() {
     }
   };
 
+  const handleDirectPayReferrer = async (ref) => {
+    const amt = parseFloat(ref.available_balance || 0);
+    if (!amt || amt <= 0) return;
+    const utr = window.prompt(
+      `Pay Return-Completed Referral Balance of ₹${amt.toLocaleString('en-IN')} to ${ref.store_name || ref.referrer_name}?\nEnter Bank Transfer UTR / Reference:`,
+      ''
+    );
+    if (utr === null) return;
+    setProcessingId(ref.referral_id);
+    try {
+      await api.post('/admin/referrals/direct-pay', {
+        referrer_id: ref.id,
+        account_type: ref.account_type,
+        amount: amt,
+        utr_reference: utr.trim() || 'Direct Admin Payment'
+      });
+      toast.success(`Paid ₹${amt.toLocaleString('en-IN')} referral reward to ${ref.referrer_name}!`);
+      fetchReferralDashboard();
+      fetchPayouts();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to record referral payment');
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
   const handlePayoutStatusUpdate = async (payoutId, newStatus) => {
     setProcessingId(payoutId);
     try {
@@ -449,21 +475,38 @@ export function AdminReferralPayoutsPage() {
                         </td>
                         <td className="px-6 py-4 text-right">
                           <span className="font-bold text-xs text-gray-900">₹{ref.total_earned.toLocaleString()}</span>
+                          {(ref.pending_return_hold || 0) > 0 && (
+                            <p className="text-[10px] text-amber-600 font-semibold mt-0.5" title="Still inside delivery / return window — not payable yet">
+                              +₹{ref.pending_return_hold.toLocaleString()} in return hold
+                            </p>
+                          )}
                         </td>
                         <td className="px-6 py-4 text-right">
                           <span className="font-bold text-xs text-emerald-700">₹{ref.credited_amount.toLocaleString()}</span>
                         </td>
                         <td className="px-6 py-4 text-right">
-                          <span className="font-bold text-xs text-gray-900">₹{ref.available_balance.toLocaleString()}</span>
+                          <span className="font-extrabold text-xs text-[#036e26]">₹{ref.available_balance.toLocaleString()}</span>
                         </td>
                         <td className="px-6 py-4 text-center">
-                          <button
-                            onClick={() => handleOpenDetails(ref.referral_id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#012980] hover:bg-blue-900 text-white transition-colors shadow-sm"
-                          >
-                            <Eye className="w-3 h-3" />
-                            View Details
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            {ref.available_balance > 0 && (
+                              <button
+                                onClick={() => handleDirectPayReferrer(ref)}
+                                disabled={processingId === ref.referral_id}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#036e26] hover:bg-[#025a1f] text-white transition-colors shadow-sm disabled:opacity-50"
+                              >
+                                <Banknote className="w-3.5 h-3.5" />
+                                {processingId === ref.referral_id ? 'Paying...' : `Pay ₹${ref.available_balance}`}
+                              </button>
+                            )}
+                            <button
+                              onClick={() => handleOpenDetails(ref.referral_id)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#012980] hover:bg-blue-900 text-white transition-colors shadow-sm"
+                            >
+                              <Eye className="w-3 h-3" />
+                              Details
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -588,9 +631,9 @@ export function AdminReferralPayoutsPage() {
                                 <button
                                   onClick={() => handlePayoutStatusUpdate(p.payout_id, 'paid')}
                                   disabled={processingId === p.payout_id}
-                                  className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-bold transition-colors shadow-sm disabled:opacity-50"
+                                  className="px-3.5 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-bold transition-colors shadow-sm disabled:opacity-50"
                                 >
-                                  Mark Paid
+                                  Pay ₹{parseFloat(p.amount).toLocaleString()}
                                 </button>
                                 <button
                                   onClick={() => handlePayoutStatusUpdate(p.payout_id, 'rejected')}

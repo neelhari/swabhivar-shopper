@@ -709,19 +709,11 @@ export function VendorSignupPage() {
                     </div>
                     <div className="text-right">
                       <p className="text-2xl font-black text-emerald-700">₹0</p>
-                      <p className="text-[11px] text-gray-500">No subscription fee</p>
+                      <p className="text-[11px] text-gray-500">No registration or subscription fee</p>
                     </div>
                   </div>
                   <p className="text-xs text-gray-600 font-medium">
-                    Add unlimited products, manage orders, and grow your shop nationwide with zero upfront cost.
-                  </p>
-                </div>
-
-                {/* How Our Commission Works */}
-                <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200">
-                  <h3 className="font-extrabold text-[#012980] text-sm mb-1">How Our Commission Works</h3>
-                  <p className="text-xs text-gray-700 leading-relaxed font-medium">
-                    We charge a 5% commission only on successful orders. There is no registration fee and no subscription fee.
+                    Add unlimited products, manage orders, and grow your shop nationwide with zero registration fee and zero subscription fee.
                   </p>
                 </div>
 

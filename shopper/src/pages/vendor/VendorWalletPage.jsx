@@ -11,6 +11,18 @@ const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/a
 export function VendorWalletPage() {
   const [vendor, setVendor] = useState(null);
   const [transactions, setTransactions] = useState([]);
+  const [overview, setOverview] = useState({
+    items: [],
+    requests: [],
+    summary: {
+      lockedHoldAmount: 0,
+      eligibleToRequestAmount: 0,
+      requestedInAdminBucketAmount: 0,
+      totalPaidAmount: 0,
+      cancelledAmount: 0
+    }
+  });
+  const [requestingPayout, setRequestingPayout] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Filters & Search
@@ -32,10 +44,19 @@ export function VendorWalletPage() {
       const token = localStorage.getItem('vendor_token');
       const headers = { 'Authorization': `Bearer ${token}` };
 
-      const [walletRes, txRes] = await Promise.all([
+      const [walletRes, txRes, ovRes] = await Promise.all([
         fetch(`${BACKEND_URL}/vendorAuth/me`, { headers }).then(r => r.json()),
-        fetch(`${BACKEND_URL}/vendor/transactions`, { headers }).then(r => r.json())
+        fetch(`${BACKEND_URL}/vendor/transactions`, { headers }).then(r => r.json()),
+        fetch(`${BACKEND_URL}/vendor/settlements-overview`, { headers }).then(r => r.json()).catch(() => null)
       ]);
+
+      if (ovRes && ovRes.summary) {
+        setOverview({
+          items: ovRes.items || [],
+          requests: ovRes.requests || [],
+          summary: ovRes.summary
+        });
+      }
 
       if (walletRes.vendor) {
         setVendor(walletRes.vendor);
@@ -92,6 +113,38 @@ export function VendorWalletPage() {
       return matchesType && matchesSearch;
     });
   }, [transactions, typeFilter, searchTerm]);
+
+  const handleRaisePayoutRequest = async () => {
+    if (!vendor?.bank_account_number || !vendor?.bank_ifsc_code) {
+      toast.warn('Please save your Payout Bank Account details first.');
+      openBankModal();
+      return;
+    }
+    if ((overview.summary?.eligibleToRequestAmount || 0) <= 0) {
+      toast.info('No return-completed eligible items available to request yet.');
+      return;
+    }
+    setRequestingPayout(true);
+    try {
+      const token = localStorage.getItem('vendor_token');
+      const res = await fetch(`${BACKEND_URL}/vendor/settlements/request`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to raise payout request');
+      toast.success(data.message || 'Payout request sent to Admin bucket!');
+      await fetchWalletData();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setRequestingPayout(false);
+    }
+  };
 
   // Open bank modal and pre-fill with saved details
   const openBankModal = () => {
@@ -184,12 +237,17 @@ export function VendorWalletPage() {
         </button>
       </div>
 
-      {/* Payout Timeline Note */}
-      <div className="bg-blue-50/80 border border-blue-200 rounded-xl p-4 text-blue-950 text-xs flex items-start gap-3 shadow-2xs">
+      {/* Payout Eligibility & Cancellation Policy Note */}
+      <div className="bg-blue-50/90 border border-blue-200 rounded-xl p-4 text-blue-950 text-xs flex items-start gap-3 shadow-2xs">
         <Clock className="w-4 h-4 text-[#012980] shrink-0 mt-0.5" />
-        <p className="leading-relaxed font-medium">
-          Your payout amount will be credited to your Wallet / Bank Account within 1–7 days after successful delivery and completion of the applicable return period.
-        </p>
+        <div className="space-y-1 leading-relaxed font-medium">
+          <p>
+            <strong>Eligibility Rule:</strong> You become eligible to receive your payout amount only after the order is delivered and the product&apos;s applicable return period is completed. Once eligible, click <strong>&ldquo;Raise Payout Request&rdquo;</strong> below to send your request to Admin for bank settlement (credited within 1–7 days).
+          </p>
+          <p className="text-blue-800">
+            <strong>Cancellation &amp; Return Rule:</strong> Commission is calculated strictly on product price only. If an order or individual item is cancelled or returned, the payout for that item is automatically cancelled.
+          </p>
+        </div>
       </div>
 
       {/* Outstanding Debt Notice (if applicable) */}
@@ -207,84 +265,171 @@ export function VendorWalletPage() {
         </div>
       )}
 
-      {/* 4 Summary Metric Cards */}
+      {/* 4 Summary Metric Cards (Request-Driven Workflow) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Available Balance Card */}
+        {/* 1. Eligible to Request Payout Card */}
         <div className="bg-gradient-to-br from-[#022A21] to-[#044a3b] p-5 rounded-2xl text-white shadow-sm relative overflow-hidden flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-white/80">Available Balance</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-200">Eligible to Request</span>
             <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
               <Wallet className="w-4 h-4 text-white" />
             </div>
           </div>
-          <div className="mt-4">
+          <div className="mt-3">
             <div className="flex items-baseline gap-1">
               <span className="text-xl font-bold opacity-80">₹</span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight truncate">
-                {loading ? '...' : balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <h2 className="text-3xl font-extrabold tracking-tight truncate">
+                {loading ? '...' : (overview.summary.eligibleToRequestAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </h2>
             </div>
-            <p className="text-[11px] text-white/70 mt-1">Available for payout settlement</p>
+            <p className="text-[11px] text-white/75 mt-1">Delivered &amp; return period completed</p>
+            <button
+              type="button"
+              onClick={handleRaisePayoutRequest}
+              disabled={requestingPayout || (overview.summary.eligibleToRequestAmount || 0) <= 0}
+              className="mt-3 w-full py-2 px-3 rounded-xl bg-[#fe6603] hover:bg-orange-500 text-white text-xs font-extrabold shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {requestingPayout ? 'Submitting Request...' : 'Raise Payout Request →'}
+            </button>
           </div>
         </div>
 
-        {/* Total Net Earned */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs flex flex-col justify-between">
+        {/* 2. In Return Window / Pending Delivery */}
+        <div className="bg-white p-5 rounded-2xl border border-amber-200 bg-amber-50/20 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Net Earned</span>
-            <div className="w-8 h-8 rounded-lg bg-green-50 text-green-600 flex items-center justify-center">
-              <ArrowDownLeft className="w-4 h-4" />
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">In Progress / Return Hold</span>
+            <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+              <Clock className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-4">
             <div className="flex items-baseline gap-1">
               <span className="text-lg font-bold text-slate-400">₹</span>
-              <h3 className="text-2xl sm:text-3xl font-extrabold text-green-700 tracking-tight truncate">
-                {loading ? '...' : metrics.totalCredits.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <h3 className="text-2xl sm:text-3xl font-extrabold text-amber-700 tracking-tight truncate">
+                {loading ? '...' : (overview.summary.lockedHoldAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </h3>
             </div>
-            <p className="text-[11px] text-slate-400 mt-1">Net credited after commission</p>
+            <p className="text-[11px] text-slate-500 mt-1">Unlocks after delivery &amp; return window</p>
           </div>
         </div>
 
-        {/* Total Platform Commission */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs flex flex-col justify-between">
+        {/* 3. Requested (In Admin Bucket) */}
+        <div className="bg-white p-5 rounded-2xl border border-blue-200 bg-blue-50/20 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Platform Commission</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#012980]">Requested (Admin Bucket)</span>
+            <div className="w-8 h-8 rounded-lg bg-blue-100 text-[#012980] flex items-center justify-center">
               <ShieldCheck className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-4">
             <div className="flex items-baseline gap-1">
               <span className="text-lg font-bold text-slate-400">₹</span>
-              <h3 className="text-2xl sm:text-3xl font-extrabold text-emerald-700 tracking-tight truncate">
-                {loading ? '...' : metrics.totalCommission.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <h3 className="text-2xl sm:text-3xl font-extrabold text-[#012980] tracking-tight truncate">
+                {loading ? '...' : (overview.summary.requestedInAdminBucketAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </h3>
             </div>
-            <p className="text-[11px] text-slate-400 mt-1">Agreed plan rate deductions</p>
+            <p className="text-[11px] text-slate-500 mt-1">Awaiting Admin bank transfer</p>
           </div>
         </div>
 
-        {/* Total Payouts Received */}
+        {/* 4. Total Payouts Settled */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Payouts Received</span>
-            <div className="w-8 h-8 rounded-lg bg-red-50 text-red-500 flex items-center justify-center">
-              <ArrowUpRight className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-4">
             <div className="flex items-baseline gap-1">
               <span className="text-lg font-bold text-slate-400">₹</span>
-              <h3 className="text-2xl sm:text-3xl font-extrabold text-red-600 tracking-tight truncate">
-                {loading ? '...' : metrics.totalDebits.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <h3 className="text-2xl sm:text-3xl font-extrabold text-emerald-700 tracking-tight truncate">
+                {loading ? '...' : Math.max(overview.summary.totalPaidAmount || 0, metrics.totalDebits || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </h3>
             </div>
             <p className="text-[11px] text-slate-400 mt-1">Transferred to your bank account</p>
           </div>
         </div>
       </div>
+
+      {/* Myntra-Style Per-Item Settlement Breakdown */}
+      {overview.items.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between">
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm">Item-by-Item Order Settlements (Myntra Style)</h3>
+              <p className="text-[11px] text-slate-500">Each dress/unit is tracked separately on product price only</p>
+            </div>
+            <span className="text-xs font-bold bg-slate-200 text-slate-700 px-2.5 py-0.5 rounded-full">
+              {overview.items.length} items
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px]">
+                <tr>
+                  <th className="py-3 px-4">Order &amp; Item ID</th>
+                  <th className="py-3 px-4">Product</th>
+                  <th className="py-3 px-3">Product Price</th>
+                  <th className="py-3 px-3">Commission</th>
+                  <th className="py-3 px-3">Your Net</th>
+                  <th className="py-3 px-3">Order Status</th>
+                  <th className="py-3 px-4 text-right">Payout Eligibility</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {overview.items.map((it) => {
+                  const pStatus = it.vendor_payout_status;
+                  return (
+                    <tr key={it.id} className="hover:bg-slate-50/60">
+                      <td className="py-3 px-4">
+                        <div className="font-mono font-bold text-slate-900">{it.order_number}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">Unit #{it.unit_index}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-800">{it.product_name}</div>
+                        {it.variant_label && <div className="text-[10px] text-slate-500">{it.variant_label}</div>}
+                      </td>
+                      <td className="py-3 px-3 font-semibold">₹{parseFloat(it.product_amount).toFixed(2)}</td>
+                      <td className="py-3 px-3 text-slate-500">-₹{parseFloat(it.commission_amount).toFixed(2)} ({it.commission_percent}%)</td>
+                      <td className="py-3 px-3 font-extrabold text-emerald-700">₹{parseFloat(it.vendor_net_amount).toFixed(2)}</td>
+                      <td className="py-3 px-3 capitalize font-medium text-slate-700">{it.item_status}</td>
+                      <td className="py-3 px-4 text-right">
+                        {pStatus === 'eligible_to_request' ? (
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">
+                            Ready to Request
+                          </span>
+                        ) : pStatus === 'requested' ? (
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-blue-100 text-[#012980]">
+                            Requested (In Admin Bucket)
+                          </span>
+                        ) : pStatus === 'paid' ? (
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-green-100 text-green-800">
+                            Paid
+                          </span>
+                        ) : pStatus === 'cancelled' ? (
+                          <div>
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-red-100 text-red-700">
+                              Payout Cancelled
+                            </span>
+                            {it.cancellation_reason && <div className="text-[10px] text-red-500 mt-0.5">{it.cancellation_reason}</div>}
+                          </div>
+                        ) : (
+                          <div>
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                              Locked ({it.return_days > 0 ? `${it.return_days}d Return Hold` : 'Pending Delivery'})
+                            </span>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Beneficiary Bank Account Status Card */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">

@@ -20,21 +20,21 @@ async function runAutoCancelExpiredOrders() {
       FOR UPDATE SKIP LOCKED
     `);
 
+    const itemLifecycleService = require('./itemLifecycleService');
+    await itemLifecycleService.syncMaturedItems(client).catch(() => {});
+
     for (const order of expiredRes.rows) {
       await client.query(
         `UPDATE orders SET status = 'cancelled' WHERE id = $1`,
         [order.id]
       );
 
-      // Cancel any pending referral reward linked to this order (if table exists)
-      try {
-        await client.query(
-          `UPDATE referral_rewards
-           SET status = 'cancelled', cancellation_reason = 'Order auto-cancelled (vendor no response within 24h)'
-           WHERE order_id = $1 AND LOWER(COALESCE(status, '')) != 'cancelled'`,
-          [order.id]
-        );
-      } catch {}
+      await itemLifecycleService.cancelOrderOrItem({
+        orderId: order.id,
+        orderNumber: order.order_number,
+        reason: 'Order auto-cancelled (vendor no response within 24h)',
+        client
+      }).catch(() => {});
     }
 
     await client.query('COMMIT');
