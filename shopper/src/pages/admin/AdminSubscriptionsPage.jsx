@@ -1,491 +1,276 @@
 import React, { useEffect, useState } from 'react';
-import { CreditCard, Edit2, X, AlertTriangle } from 'lucide-react';
+import { CheckCircle2, Percent, Save, ShieldCheck, Store, Infinity as InfinityIcon } from 'lucide-react';
 import { toast } from 'react-toastify';
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
-
-function daysLeft(dateStr) {
-  if (!dateStr) return null;
-  return Math.ceil((new Date(dateStr) - new Date()) / (1000 * 60 * 60 * 24));
-}
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000/api';
 
 export function AdminSubscriptionsPage() {
-  const [plans, setPlans] = useState([]);
+  const [settings, setSettings] = useState({
+    free_plan_active: true,
+    free_registration: true,
+    unlimited_products: true,
+    default_commission_percent: 5,
+  });
   const [vendors, setVendors] = useState([]);
+  const [vendorCommDrafts, setVendorCommDrafts] = useState({});
   const [loading, setLoading] = useState(true);
-  const [editingPlan, setEditingPlan] = useState(null);
-  const [newPlan, setNewPlan] = useState(null);
-  const [saving, setSaving] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [savingVendorId, setSavingVendorId] = useState(null);
 
   const token = localStorage.getItem('token');
-  const headers = { Authorization: `Bearer ${token}` };
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [sRes, vRes] = await Promise.all([
+        fetch(`${BACKEND_URL}/subscriptions/settings`).then((r) => r.json()).catch(() => ({})),
+        fetch(`${BACKEND_URL}/admin/vendors`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()).catch(() => ({})),
+      ]);
+      if (sRes?.settings) {
+        setSettings({
+          free_plan_active: Boolean(sRes.settings.free_plan_active),
+          free_registration: Boolean(sRes.settings.free_registration),
+          unlimited_products: Boolean(sRes.settings.unlimited_products),
+          default_commission_percent: Number(sRes.settings.default_commission_percent ?? 5),
+        });
+      }
+      setVendors(vRes?.vendors || []);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     fetchData();
   }, []);
 
-  const fetchData = () => {
-    setLoading(true);
-    Promise.all([
-      fetch(`${BACKEND_URL}/subscriptions/admin/plans`, { headers }).then(r => r.json()).catch(() => ({})),
-      fetch(`${BACKEND_URL}/subscriptions/admin/vendors`, { headers }).then(r => r.json()).catch(() => ({})),
-    ]).then(([p, v]) => {
-      setPlans(p.plans || []);
-      setVendors(v.vendors || []);
-    }).finally(() => setLoading(false));
-  };
-
-  const handleSavePlan = async (e) => {
-    e.preventDefault();
-    if (!editingPlan) return;
-    setSaving(true);
+  const handleSaveSettings = async (patch = settings) => {
+    setSavingSettings(true);
     try {
-      const res = await fetch(`${BACKEND_URL}/subscriptions/admin/plans/${editingPlan.id}`, {
+      const res = await fetch(`${BACKEND_URL}/subscriptions/admin/settings`, {
         method: 'PUT',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          price: editingPlan.price, 
-          is_active: editingPlan.is_active,
-          features: editingPlan.features || {} 
-        }),
+        headers,
+        body: JSON.stringify(patch),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to update plan');
-      
-      setPlans(prev => prev.map(p => p.id === editingPlan.id ? data.plan : p));
-      setEditingPlan(null);
-      toast.success('Plan updated successfully');
+      if (!res.ok) throw new Error(data.error || 'Failed to update settings');
+      setSettings({
+        free_plan_active: Boolean(data.settings.free_plan_active),
+        free_registration: Boolean(data.settings.free_registration),
+        unlimited_products: Boolean(data.settings.unlimited_products),
+        default_commission_percent: Number(data.settings.default_commission_percent ?? 5),
+      });
+      toast.success('Subscription & Commission settings saved!');
     } catch (err) {
       toast.error(err.message);
     } finally {
-      setSaving(false);
+      setSavingSettings(false);
     }
   };
 
-  const handleAddPlan = async (e) => {
-    e.preventDefault();
-    if (!newPlan) return;
-    if (!newPlan.name || !newPlan.price || !newPlan.months) {
-      return toast.error("Name, Price and Months are required fields.");
+  const handleUpdateVendorCommission = async (vendor) => {
+    const raw = vendorCommDrafts[vendor.id];
+    const pct = Number(raw !== undefined ? raw : (vendor.commission_percent ?? settings.default_commission_percent));
+    if (isNaN(pct) || pct < 0 || pct > 100) {
+      return toast.error('Enter a valid commission percentage (0–100)');
     }
-    setSaving(true);
+    setSavingVendorId(vendor.id);
     try {
-      const res = await fetch(`${BACKEND_URL}/subscriptions/admin/plans`, {
-        method: 'POST',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          name: newPlan.name,
-          price: newPlan.price, 
-          months: newPlan.months,
-          is_active: newPlan.is_active,
-          features: newPlan.features || {} 
-        }),
+      const res = await fetch(`${BACKEND_URL}/subscriptions/admin/vendor-commission/${vendor.id}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ commission_percent: pct }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to create plan');
-      
-      setPlans(prev => [...prev, data.plan]);
-      setNewPlan(null);
-      toast.success('Plan created successfully');
+      if (!res.ok) throw new Error(data.error || 'Failed to update vendor commission');
+      setVendors((prev) => prev.map((v) => (v.id === vendor.id ? { ...v, commission_percent: pct } : v)));
+      toast.success(`Commission updated to ${pct}% for ${vendor.store_name || vendor.name}`);
     } catch (err) {
       toast.error(err.message);
     } finally {
-      setSaving(false);
+      setSavingVendorId(null);
     }
   };
 
-
-  const handleFeatureChange = (key, value, isNew = false) => {
-    if (isNew) {
-      setNewPlan(prev => ({
-        ...prev,
-        features: { ...(prev.features || {}), [key]: value }
-      }));
-    } else {
-      setEditingPlan(prev => ({
-        ...prev,
-        features: { ...(prev.features || {}), [key]: value }
-      }));
-    }
-  };
-
-  const togglePlan = async (plan) => {
-    try {
-      const res = await fetch(`${BACKEND_URL}/subscriptions/admin/plans/${plan.id}`, {
-        method: 'PUT',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          price: plan.price, 
-          is_active: !plan.is_active,
-          features: plan.features || {} 
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setPlans(prev => prev.map(p => p.id === plan.id ? data.plan : p));
-      toast.success(`Plan ${data.plan.is_active ? 'enabled' : 'disabled'}`);
-    } catch (err) {
-      toast.error(err.message);
-    }
-  };
-
-  if (loading) return (
-    <div className="flex items-center justify-center py-20">
-      <div className="w-8 h-8 border-4 border-gray-200 border-t-[#036e26] rounded-full animate-spin" />
-    </div>
-  );
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <div className="w-8 h-8 border-4 border-gray-200 border-t-[#036e26] rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-8">
+    <div className="w-full max-w-6xl mx-auto space-y-6 pb-12">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Subscriptions</h1>
-        <p className="text-gray-400 text-sm mt-1">Manage subscription plans and view vendor subscriptions</p>
+        <h1 className="text-2xl font-extrabold text-gray-900">Subscription &amp; Commission Management</h1>
+        <p className="text-gray-500 text-xs mt-1">
+          Simple Free Registration &amp; Unlimited Products plan (no subscription period) and Vendor Commission control.
+        </p>
       </div>
 
-      {/* Plans */}
-      <div>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-bold text-gray-700 text-base flex items-center gap-2">
-            <CreditCard className="w-5 h-5 text-[#036e26]" /> Subscription Plans
-          </h2>
-          <button 
-            onClick={() => setNewPlan({ name: '', price: '', months: 1, is_active: true, features: {} })}
-            className="flex items-center gap-1.5 text-sm font-semibold text-white bg-[#036e26] hover:bg-[#025a1f] px-4 py-2 rounded-lg transition-colors shadow-sm shadow-[#036e26]/20"
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* 1. Single Simple Free Plan */}
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 mb-2">
+                <InfinityIcon className="w-3.5 h-3.5" /> Active Platform Plan
+              </span>
+              <h2 className="text-lg font-extrabold text-gray-900">Free Registration &amp; Unlimited Products</h2>
+              <p className="text-xs text-gray-500 mt-0.5">₹0 Registration • ₹0 Subscription • No Expiry Period</p>
+            </div>
+            <button
+              type="button"
+              disabled={savingSettings}
+              onClick={() => handleSaveSettings({ ...settings, free_plan_active: !settings.free_plan_active })}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                settings.free_plan_active
+                  ? 'bg-[#036e26] text-white border-[#036e26]'
+                  : 'bg-gray-100 text-gray-600 border-gray-200'
+              }`}
+            >
+              {settings.free_plan_active ? 'Activated' : 'Inactive'}
+            </button>
+          </div>
+
+          <div className="space-y-2.5 pt-2 border-t border-gray-100 text-xs">
+            <label className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-100 cursor-pointer">
+              <span className="font-bold text-gray-800 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Show Free Registration in Vendor App
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.free_registration}
+                onChange={(e) => setSettings((p) => ({ ...p, free_registration: e.target.checked }))}
+                className="w-4 h-4 accent-[#036e26]"
+              />
+            </label>
+            <label className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-100 cursor-pointer">
+              <span className="font-bold text-gray-800 flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" /> Show Unlimited Products in Vendor App
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.unlimited_products}
+                onChange={(e) => setSettings((p) => ({ ...p, unlimited_products: e.target.checked }))}
+                className="w-4 h-4 accent-[#036e26]"
+              />
+            </label>
+          </div>
+
+          <button
+            type="button"
+            disabled={savingSettings}
+            onClick={() => handleSaveSettings(settings)}
+            className="w-full py-2.5 bg-[#036e26] hover:bg-[#025a1f] text-white text-xs font-extrabold rounded-xl flex items-center justify-center gap-1.5 transition disabled:opacity-50"
           >
-            + Add Plan
+            <Save className="w-4 h-4" /> {savingSettings ? 'Saving...' : 'Save Plan Settings'}
           </button>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {plans.map(plan => (
-            <div key={plan.id} className={`bg-white rounded-2xl border p-5 transition-shadow hover:shadow-md ${plan.is_active ? 'border-gray-200' : 'border-gray-200 opacity-70'}`}>
-              <div className="flex items-start justify-between mb-4">
-                <div>
-                  <h3 className="font-bold text-gray-900 text-lg">{plan.name}</h3>
-                  <p className="text-gray-500 text-sm">{plan.months} month{plan.months > 1 ? 's' : ''}</p>
-                </div>
-                <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${plan.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                  {plan.is_active ? 'Active' : 'Off'}
-                </span>
-              </div>
 
-              <div className="flex items-end gap-1 mb-4">
-                <span className="text-[#036e26] font-extrabold text-2xl">₹{plan.price}</span>
+        {/* 2. Commission Management */}
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs space-y-4 flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#012980] flex items-center justify-center">
+                <Percent className="w-5 h-5" />
               </div>
-              
-              <div className="space-y-2 mb-6">
-                <p className="text-xs text-gray-500 line-clamp-2">
-                  Product Limit: {plan.features?.product_limit || 'Unlimited'}<br/>
-                  Commission: {plan.features?.commission_percent || '0'}%
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between mt-auto">
-                <button onClick={() => togglePlan(plan)}
-                  className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors ${plan.is_active ? 'text-red-600 bg-red-50 hover:bg-red-100' : 'text-green-600 bg-green-50 hover:bg-green-100'}`}>
-                  {plan.is_active ? 'Disable' : 'Enable'}
-                </button>
-                <button onClick={() => setEditingPlan({ ...plan })}
-                  className="flex items-center gap-1.5 text-sm font-semibold text-[#036e26] bg-[#036e26]/10 hover:bg-[#036e26]/20 px-3 py-1.5 rounded-lg transition-colors">
-                  <Edit2 className="w-4 h-4" /> Edit Plan
-                </button>
+              <div>
+                <h2 className="text-lg font-extrabold text-gray-900">Commission Management</h2>
+                <p className="text-xs text-gray-500">Set default &amp; per-vendor commission percentage on product price</p>
               </div>
             </div>
-          ))}
+
+            <div className="bg-blue-50/50 border border-blue-100 rounded-xl p-4">
+              <label className="block text-xs font-bold text-gray-700 mb-1.5">Default Platform Commission (%)</label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="100"
+                  value={settings.default_commission_percent}
+                  onChange={(e) => setSettings((p) => ({ ...p, default_commission_percent: e.target.value }))}
+                  className="w-28 px-3 py-2 rounded-xl border border-gray-200 bg-white text-base font-extrabold text-[#012980]"
+                />
+                <span className="text-xs text-gray-600">% applied to successful order product price</span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={savingSettings}
+            onClick={() => handleSaveSettings(settings)}
+            className="w-full py-2.5 bg-[#012980] hover:bg-blue-900 text-white text-xs font-extrabold rounded-xl flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+          >
+            <Save className="w-4 h-4" /> Update Default Commission
+          </button>
         </div>
       </div>
 
-      {/* Vendor Subscriptions */}
-      <div>
-        <h2 className="font-bold text-gray-700 text-base mb-4">Vendor Subscriptions ({vendors.length})</h2>
-        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50">
-                <tr className="border-b border-gray-200">
-                  <th className="text-left px-5 py-3.5 font-semibold text-gray-600 uppercase tracking-wider text-xs">Vendor</th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-gray-600 uppercase tracking-wider text-xs hidden sm:table-cell">Plan</th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-gray-600 uppercase tracking-wider text-xs hidden md:table-cell">Amount</th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-gray-600 uppercase tracking-wider text-xs">Expires</th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-gray-600 uppercase tracking-wider text-xs">Status</th>
+      {/* Vendor-wise Commission Table */}
+      <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-2xs">
+        <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-2 bg-gray-50/60">
+          <Store className="w-4 h-4 text-[#012980]" />
+          <h2 className="font-bold text-sm text-gray-900">Vendor Commission Rates ({vendors.length})</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-gray-50 border-b border-gray-100 text-gray-500 uppercase text-[10px] font-bold">
+              <tr>
+                <th className="py-3 px-4">Vendor / Store</th>
+                <th className="py-3 px-4">Plan</th>
+                <th className="py-3 px-4">Commission %</th>
+                <th className="py-3 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {vendors.map((v) => (
+                <tr key={v.id} className="hover:bg-gray-50/70">
+                  <td className="py-3 px-4">
+                    <p className="font-bold text-gray-900">{v.store_name || v.business_name || v.name}</p>
+                    <p className="text-[11px] text-gray-500">{v.name} • {v.phone || v.email}</p>
+                  </td>
+                  <td className="py-3 px-4">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      Free Unlimited
+                    </span>
+                  </td>
+                  <td className="py-3 px-4">
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      max="100"
+                      value={vendorCommDrafts[v.id] !== undefined ? vendorCommDrafts[v.id] : (v.commission_percent ?? settings.default_commission_percent)}
+                      onChange={(e) => setVendorCommDrafts((p) => ({ ...p, [v.id]: e.target.value }))}
+                      className="w-20 px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white font-bold text-gray-900"
+                    />
+                  </td>
+                  <td className="py-3 px-4 text-right">
+                    <button
+                      type="button"
+                      disabled={savingVendorId === v.id}
+                      onClick={() => handleUpdateVendorCommission(v)}
+                      className="px-3 py-1.5 rounded-lg bg-[#012980] hover:bg-blue-900 text-white font-bold text-[11px] disabled:opacity-50"
+                    >
+                      {savingVendorId === v.id ? 'Saving...' : 'Save %'}
+                    </button>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {vendors.length === 0 ? (
-                  <tr><td colSpan={5} className="text-center text-gray-400 py-10 text-sm">No vendor subscriptions yet.</td></tr>
-                ) : vendors.map(v => {
-                  const days = daysLeft(v.subscription_expires_at);
-                  const expired = days !== null && days <= 0;
-                  const expiringSoon = days !== null && days > 0 && days <= 10;
-                  return (
-                    <tr key={v.id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="px-5 py-4">
-                        <p className="font-bold text-gray-900">{v.store_name}</p>
-                        <p className="text-gray-500 text-xs mt-0.5">{v.email}</p>
-                      </td>
-                      <td className="px-5 py-4 text-gray-600 hidden sm:table-cell font-medium">{v.plan_name || '—'}</td>
-                      <td className="px-5 py-4 font-bold text-gray-900 hidden md:table-cell">{v.amount ? `₹${v.amount}` : '—'}</td>
-                      <td className="px-5 py-4 text-gray-500 text-sm font-medium">
-                        {v.subscription_expires_at
-                          ? new Date(v.subscription_expires_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-                          : '—'}
-                      </td>
-                      <td className="px-5 py-4">
-                        {days === null ? (
-                          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-gray-100 text-gray-500">No Plan</span>
-                        ) : expired ? (
-                          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-700 flex items-center gap-1 w-fit">
-                            <AlertTriangle className="w-3.5 h-3.5" /> Expired
-                          </span>
-                        ) : expiringSoon ? (
-                          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 w-fit block">{days}d left</span>
-                        ) : (
-                          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700 w-fit block">{days}d left</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+              ))}
+              {vendors.length === 0 && (
+                <tr>
+                  <td colSpan="4" className="py-10 text-center text-gray-400">No vendors found.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
-
-      {/* Edit Plan Modal */}
-      {editingPlan && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl border border-gray-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-              <div>
-                <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-                  Edit Plan: <span className="text-[#036e26]">{editingPlan.name}</span>
-                </h3>
-                <p className="text-sm text-gray-500 mt-0.5">Configure pricing and specific feature limits</p>
-              </div>
-              <button onClick={() => setEditingPlan(null)} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSavePlan} className="flex-1 overflow-y-auto p-6">
-              
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Plan Price (₹)</label>
-                  <input type="number" required min="0" step="1"
-                    value={editingPlan.price || ''} 
-                    onChange={e => setEditingPlan({...editingPlan, price: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:ring-2 focus:ring-[#036e26] focus:border-transparent transition-all" />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Commission Rate (%)</label>
-                  <input type="number" min="0" max="100" step="0.1"
-                    value={editingPlan.features?.commission_percent || ''} 
-                    onChange={e => handleFeatureChange('commission_percent', e.target.value)}
-                    placeholder="e.g. 5"
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:ring-2 focus:ring-[#036e26] focus:border-transparent transition-all" />
-                </div>
-              </div>
-
-              <div className="mb-6">
-                <h4 className="text-sm font-bold text-gray-900 mb-4 border-b pb-2">Quantitative Limits</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  {[
-                    { key: 'product_limit', label: 'Product Limit', placeholder: 'e.g. 100 (Leave blank for unlimited)' },
-                    { key: 'category_limit', label: 'Categories Allowed', placeholder: 'e.g. 5' },
-                    { key: 'images_per_product', label: 'Images / Product', placeholder: 'e.g. 4' },
-                    { key: 'videos_per_product', label: 'Videos / Product', placeholder: 'e.g. 1' },
-                    { key: 'featured_product_limit', label: 'Featured Products', placeholder: 'e.g. 10' },
-                    { key: 'enquiries_limit', label: 'Enquiries / Month', placeholder: 'e.g. 50' },
-                  ].map(f => (
-                    <div key={f.key}>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">{f.label}</label>
-                      <input type="number" min="0" step="1"
-                        value={editingPlan.features?.[f.key] || ''} 
-                        onChange={e => handleFeatureChange(f.key, e.target.value)}
-                        placeholder={f.placeholder}
-                        className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:ring-2 focus:ring-[#036e26] focus:border-transparent" />
-                    </div>
-                  ))}
-                  <div className="sm:col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Support Type</label>
-                    <input type="text"
-                      value={editingPlan.features?.support_type || ''} 
-                      onChange={e => handleFeatureChange('support_type', e.target.value)}
-                      placeholder="e.g. Basic, Priority Email, Dedicated Manager"
-                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:ring-2 focus:ring-[#036e26] focus:border-transparent" />
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-sm font-bold text-gray-900 mb-4 border-b pb-2">Feature Toggles</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-y-4 gap-x-6">
-                  {[
-                    { key: 'homepage_featured', label: 'Homepage Featured' },
-                    { key: 'seo_enabled', label: 'Advanced SEO' },
-                    { key: 'whatsapp_button_enabled', label: 'WhatsApp Button' },
-                    { key: 'contact_visible', label: 'Contact Visible' },
-                    { key: 'coupons_enabled', label: 'Create Coupons' },
-                    { key: 'analytics_enabled', label: 'Store Analytics' },
-                    { key: 'order_management_enabled', label: 'Order Management' },
-                    { key: 'inventory_management_enabled', label: 'Inventory Sync' },
-                    { key: 'reviews_enabled', label: 'Customer Reviews' },
-                    { key: 'verification_badge_enabled', label: 'Verification Badge' },
-                  ].map(f => (
-                    <label key={f.key} className="flex items-center gap-3 cursor-pointer group">
-                      <div className="relative flex items-center">
-                        <input type="checkbox" className="sr-only peer"
-                          checked={editingPlan.features?.[f.key] === true || editingPlan.features?.[f.key] === "true"}
-                          onChange={e => handleFeatureChange(f.key, e.target.checked)} />
-                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[#036e26]/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#036e26]"></div>
-                      </div>
-                      <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900">{f.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-            </form>
-
-            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex justify-end gap-3">
-              <button type="button" onClick={() => setEditingPlan(null)}
-                className="px-5 py-2.5 text-sm font-bold text-gray-600 hover:text-gray-900 bg-white border border-gray-200 hover:bg-gray-50 rounded-xl transition-colors">
-                Cancel
-              </button>
-              <button type="button" onClick={handleSavePlan} disabled={saving}
-                className="flex items-center gap-2 px-6 py-2.5 text-sm font-bold text-white bg-[#036e26] hover:bg-[#025a1f] rounded-xl transition-colors shadow-sm shadow-[#036e26]/20 disabled:opacity-50">
-                {saving ? <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : null}
-                {saving ? 'Saving...' : 'Save Changes'}
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* Add Plan Modal */}
-      {newPlan && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl border border-gray-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-              <div>
-                <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-                  Create New Plan
-                </h3>
-                <p className="text-sm text-gray-500 mt-0.5">Configure details, pricing, and specific feature limits</p>
-              </div>
-              <button onClick={() => setNewPlan(null)} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddPlan} className="flex-1 overflow-y-auto p-6">
-              
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Plan Name *</label>
-                  <input type="text" required
-                    value={newPlan.name || ''} 
-                    onChange={e => setNewPlan({...newPlan, name: e.target.value})}
-                    placeholder="e.g. Pro Plan"
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:ring-2 focus:ring-[#036e26] focus:border-transparent transition-all" />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Plan Price (₹) *</label>
-                  <input type="number" required min="0" step="1"
-                    value={newPlan.price || ''} 
-                    onChange={e => setNewPlan({...newPlan, price: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:ring-2 focus:ring-[#036e26] focus:border-transparent transition-all" />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Duration (Months) *</label>
-                  <input type="number" required min="1" step="1"
-                    value={newPlan.months || ''} 
-                    onChange={e => setNewPlan({...newPlan, months: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:ring-2 focus:ring-[#036e26] focus:border-transparent transition-all" />
-                </div>
-              </div>
-
-              <div className="mb-6">
-                <h4 className="text-sm font-bold text-gray-900 mb-4 border-b pb-2">Quantitative Limits</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  {[
-                    { key: 'product_limit', label: 'Product Limit', placeholder: 'e.g. 100 (Leave blank for unlimited)' },
-                    { key: 'category_limit', label: 'Categories Allowed', placeholder: 'e.g. 5' },
-                    { key: 'images_per_product', label: 'Images / Product', placeholder: 'e.g. 4' },
-                    { key: 'videos_per_product', label: 'Videos / Product', placeholder: 'e.g. 1' },
-                    { key: 'featured_product_limit', label: 'Featured Products', placeholder: 'e.g. 10' },
-                    { key: 'enquiries_limit', label: 'Enquiries / Month', placeholder: 'e.g. 50' },
-                    { key: 'commission_percent', label: 'Commission Rate (%)', placeholder: 'e.g. 5' },
-                  ].map(f => (
-                    <div key={f.key}>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">{f.label}</label>
-                      <input type="number" min="0" step={f.key === 'commission_percent' ? '0.1' : '1'}
-                        value={newPlan.features?.[f.key] || ''} 
-                        onChange={e => handleFeatureChange(f.key, e.target.value, true)}
-                        placeholder={f.placeholder}
-                        className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:ring-2 focus:ring-[#036e26] focus:border-transparent" />
-                    </div>
-                  ))}
-                  <div className="sm:col-span-1">
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Support Type</label>
-                    <input type="text"
-                      value={newPlan.features?.support_type || ''} 
-                      onChange={e => handleFeatureChange('support_type', e.target.value, true)}
-                      placeholder="e.g. Basic, Priority Email"
-                      className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:ring-2 focus:ring-[#036e26] focus:border-transparent" />
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-sm font-bold text-gray-900 mb-4 border-b pb-2">Feature Toggles</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-y-4 gap-x-6">
-                  {[
-                    { key: 'homepage_featured', label: 'Homepage Featured' },
-                    { key: 'seo_enabled', label: 'Advanced SEO' },
-                    { key: 'whatsapp_button_enabled', label: 'WhatsApp Button' },
-                    { key: 'contact_visible', label: 'Contact Visible' },
-                    { key: 'coupons_enabled', label: 'Create Coupons' },
-                    { key: 'analytics_enabled', label: 'Store Analytics' },
-                    { key: 'order_management_enabled', label: 'Order Management' },
-                    { key: 'inventory_management_enabled', label: 'Inventory Sync' },
-                    { key: 'reviews_enabled', label: 'Customer Reviews' },
-                    { key: 'verification_badge_enabled', label: 'Verification Badge' },
-                  ].map(f => (
-                    <label key={f.key} className="flex items-center gap-3 cursor-pointer group">
-                      <div className="relative flex items-center">
-                        <input type="checkbox" className="sr-only peer"
-                          checked={newPlan.features?.[f.key] === true || newPlan.features?.[f.key] === "true"}
-                          onChange={e => handleFeatureChange(f.key, e.target.checked, true)} />
-                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[#036e26]/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#036e26]"></div>
-                      </div>
-                      <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900">{f.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-            </form>
-
-            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex justify-end gap-3">
-              <button type="button" onClick={() => setNewPlan(null)}
-                className="px-5 py-2.5 text-sm font-bold text-gray-600 hover:text-gray-900 bg-white border border-gray-200 hover:bg-gray-50 rounded-xl transition-colors">
-                Cancel
-              </button>
-              <button type="button" onClick={handleAddPlan} disabled={saving}
-                className="flex items-center gap-2 px-6 py-2.5 text-sm font-bold text-white bg-[#036e26] hover:bg-[#025a1f] rounded-xl transition-colors shadow-sm shadow-[#036e26]/20 disabled:opacity-50">
-                {saving ? <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : null}
-                {saving ? 'Creating...' : 'Create Plan'}
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
     </div>
   );
 }

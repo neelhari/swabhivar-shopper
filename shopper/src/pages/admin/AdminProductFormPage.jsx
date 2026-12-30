@@ -1,708 +1,845 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, Save, Trash2, Upload, X, Plus, ChevronRight,
-  Package, Image, DollarSign, Truck, Search, FileText, MapPin, AlertTriangle,
-  Star, TrendingUp, Tag, CheckCircle
+  ArrowLeft, Save, Send, Upload, X, Plus, ChevronRight,
+  Package, FileText, Tag, Truck, CheckCircle2, Clock, Palette, ShieldCheck
 } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { useStoreData } from '../../store/useStoreData';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000/api';
 
-const TABS = [
-  { id: 'basic',    label: 'Basic Info',      icon: Package },
-  { id: 'media',    label: 'Media',           icon: Image },
-  { id: 'pricing',  label: 'Pricing & Stock', icon: DollarSign },
-  { id: 'shipping', label: 'Shipping',        icon: Truck },
-  { id: 'seo',      label: 'SEO & Tags',      icon: Search },
-  { id: 'extra',    label: 'More Info',       icon: FileText },
-  { id: 'admin',    label: 'Admin Controls',  icon: CheckCircle },
+const STEPS = [
+  { id: 1, label: 'Basics', icon: Package },
+  { id: 2, label: 'Details', icon: FileText },
+  { id: 3, label: 'Variants', icon: Palette },
+  { id: 4, label: 'Package & Returns', icon: Truck },
+  { id: 5, label: 'Review & Publish', icon: CheckCircle2 },
 ];
 
-const STOCK_STATUS_OPTS = ['In Stock', 'Out of Stock', 'Pre Order', 'On Backorder'];
-const CONDITION_OPTS = ['New', 'Used', 'Refurbished', 'Open Box'];
-const PRODUCT_TYPE_OPTS = ['Physical', 'Digital', 'Service'];
+const RETURN_DAY_PRESETS = [
+  { days: 0, label: 'No Return (Sensitive Item)', badge: '0 Days' },
+  { days: 3, label: '3 Days Return', badge: '3 Days' },
+  { days: 5, label: '5 Days Return', badge: '5 Days' },
+  { days: 7, label: '7 Days Return', badge: '7 Days' },
+  { days: 10, label: '10 Days Return', badge: '10 Days' },
+  { days: 15, label: '15 Days Return', badge: '15 Days' },
+];
 
-function Field({ label, required, children, hint }) {
-  return (
-    <div>
-      <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1.5">
-        {label} {required && <span className="text-red-500">*</span>}
-      </label>
-      {children}
-      {hint && <p className="text-xs text-gray-400 mt-1">{hint}</p>}
-    </div>
-  );
-}
+const parseArr = (v) => {
+  if (Array.isArray(v)) return v;
+  if (typeof v === 'string') {
+    try { const p = JSON.parse(v); return Array.isArray(p) ? p : []; } catch { return []; }
+  }
+  return [];
+};
 
-function Input({ className = '', error, ...props }) {
-  return <input className={`w-full px-3.5 py-2.5 border ${error ? 'border-red-500 bg-red-50 focus:ring-red-200' : 'border-gray-200 bg-white focus:border-[#036e26] focus:ring-[#036e26]/30'} rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 transition-colors ${className}`} {...props} />;
-}
-function Textarea({ className = '', error, ...props }) {
-  return <textarea className={`w-full px-3.5 py-2.5 border ${error ? 'border-red-500 bg-red-50 focus:ring-red-200' : 'border-gray-200 bg-white focus:border-[#036e26] focus:ring-[#036e26]/30'} rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 transition-colors resize-none ${className}`} {...props} />;
-}
-function Select({ className = '', error, children, ...props }) {
-  return <select className={`w-full px-3.5 py-2.5 border ${error ? 'border-red-500 bg-red-50 focus:ring-red-200' : 'border-gray-200 bg-white focus:border-[#036e26] focus:ring-[#036e26]/30'} rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 transition-colors ${className}`} {...props}>{children}</select>;
-}
-function Section({ title, children }) {
-  return (
-    <div className="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6 shadow-sm">
-      {title && <h3 className="text-sm font-bold text-gray-800 mb-4 pb-3 border-b border-gray-100">{title}</h3>}
-      <div className="space-y-4">{children}</div>
-    </div>
-  );
-}
+const parseObj = (v) => {
+  if (v && typeof v === 'object' && !Array.isArray(v)) return v;
+  if (typeof v === 'string') {
+    try { const p = JSON.parse(v); return p && typeof p === 'object' ? p : {}; } catch { return {}; }
+  }
+  return {};
+};
 
 export function AdminProductFormPage() {
-  const navigate = useNavigate();
   const { id } = useParams();
+  const navigate = useNavigate();
   const isEdit = Boolean(id);
-  const [activeTab, setActiveTab] = useState('basic');
+
+  const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
+  const [uploadingKey, setUploadingKey] = useState(null);
   const [categories, setCategories] = useState([]);
-  const [subcategories, setSubcategories] = useState([]);
-  const [categoryCustomFields, setCategoryCustomFields] = useState([]);
-  const [uploadingField, setUploadingField] = useState(null);
-  const [uploadingImages, setUploadingImages] = useState(false);
-  const [tagInput, setTagInput] = useState('');
-  const [errors, setErrors] = useState({});
+  const [vendors, setVendors] = useState([]);
 
   const [form, setForm] = useState({
-    name: '', sku: '', barcode: '', product_code: '', brand: '', gender: 'Any',
-    category: '', subcategory: '', product_type: 'Physical', condition: 'New',
-    description: '', short_description: '',
-    price: '', mrp: '', sale_price: '', cost_price: '', gst_percent: '',
-    stock: '', stock_status: 'In Stock', min_order_qty: 1, max_order_qty: '',
-    low_stock_alert: '', cod_available: true,
-    weight: '', shipping_weight: '', length: '', width: '', height: '',
-    material: '', free_shipping: false,
-    seo_title: '', seo_keywords: '', meta_description: '', search_tags: [],
-    warranty: '', return_policy: '', replacement_policy: '', refund_available: false,
-    user_manual_url: '', brochure_url: '', certificate_urls: [],
-    manufacturer_name: '', country_of_origin: '', hsn_code: '',
-    gst_number: '',
-    // Admin controls
-    is_active: true, is_bestseller: false, is_trending: false, is_offer: false, status: 'approved',
-    custom_attributes: {},
+    gender: 'Women',
+    wear_type: '',
+    category: '',
+    subcategory: '',
+    type: '',
+    collection: '',
+    name: '',
+    short_description: '',
+    description: '',
+    remarks: '',
+    mrp: '',
+    price: '',
+    stock: '0',
+    image_url: '',
+    shipping_weight: '',
+    length: '',
+    width: '',
+    height: '',
+    return_days: '',
+    return_policy: '',
+    vendor_id: '',
+    status: 'approved',
+    is_bestseller: false,
+    is_trending: false,
+    is_offer: false,
   });
 
+  const [variants, setVariants] = useState([
+    {
+      color: 'Default',
+      images: [],
+      sizes: [{ size: 'M', measurements: {}, stock: 10 }],
+    },
+  ]);
+
   const token = localStorage.getItem('token');
-  const headers = { Authorization: `Bearer ${token}` };
+  const setField = (k, v) => setForm((p) => ({ ...p, [k]: v }));
 
   useEffect(() => {
-    const init = async () => {
-      const cats = await fetchCategories();
-      if (isEdit) fetchProduct(cats);
+    fetch(`${BACKEND_URL}/admin/categories`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => r.json())
+      .then((d) => { if (Array.isArray(d.categories)) setCategories(d.categories); })
+      .catch(() => {});
+
+    fetch(`${BACKEND_URL}/admin/vendors`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => r.json())
+      .then((d) => { if (Array.isArray(d.vendors)) setVendors(d.vendors); })
+      .catch(() => {});
+  }, [token]);
+
+  useEffect(() => {
+    if (!isEdit) return;
+    fetch(`${BACKEND_URL}/admin/products`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => r.json())
+      .then((d) => {
+        const p = (d.products || []).find((item) => String(item.id) === String(id));
+        if (!p) return;
+        const attrs = parseObj(p.custom_attributes);
+        const rDays = p.return_days !== undefined && p.return_days !== null
+          ? Number(p.return_days)
+          : (String(p.return_policy || attrs.return_policy || '').toLowerCase().includes('no return')
+            ? 0
+            : parseInt(String(p.return_policy || attrs.return_policy || '').match(/(\d+)/)?.[1] || '', 10));
+
+        setForm({
+          gender: p.gender === 'Men' ? 'Men' : 'Women',
+          wear_type: attrs.wear_type || '',
+          category: p.category || '',
+          subcategory: p.subcategory || attrs.subcategory || '',
+          type: p.model || attrs.type || '',
+          collection: attrs.collection || '',
+          name: p.name || '',
+          short_description: p.short_description || '',
+          description: p.description || '',
+          remarks: attrs.remarks || '',
+          mrp: p.mrp ?? '',
+          price: p.price ?? '',
+          stock: String(p.stock ?? 0),
+          image_url: p.image_url || '',
+          shipping_weight: p.weight || attrs.shipping_weight || attrs.weight || '',
+          length: p.length || attrs.length || '',
+          width: p.width || attrs.width || '',
+          height: p.height || attrs.height || '',
+          return_days: isNaN(rDays) ? '' : rDays,
+          return_policy: p.return_policy || attrs.return_policy || (rDays > 0 ? `${rDays} Days Return` : (rDays === 0 ? 'No Return' : '')),
+          vendor_id: p.vendor_id ? String(p.vendor_id) : '',
+          status: p.status || 'approved',
+          is_bestseller: Boolean(p.is_bestseller),
+          is_trending: Boolean(p.is_trending),
+          is_offer: Boolean(p.is_offer),
+        });
+
+        const rawSizes = parseArr(p.sizes);
+        if (rawSizes.length > 0 && Array.isArray(rawSizes[0].sizes)) {
+          setVariants(
+            rawSizes.map((v) => ({
+              color: v.color || 'Default',
+              images: parseArr(v.images),
+              sizes: v.sizes.map((s) => ({
+                size: s.size || 'Free Size',
+                measurements: s.measurements || {},
+                stock: Number(s.stock ?? 0),
+              })),
+            }))
+          );
+        } else {
+          const imgs = parseArr(p.images);
+          if (p.image_url && !imgs.includes(p.image_url)) imgs.unshift(p.image_url);
+          setVariants([
+            {
+              color: 'Default',
+              images: imgs,
+              sizes: rawSizes.length > 0
+                ? rawSizes.map((s) => ({ size: s.size || 'Standard', measurements: s.measurements || {}, stock: Number(s.stock ?? p.stock ?? 0) }))
+                : [{ size: 'Free Size', measurements: {}, stock: Number(p.stock ?? 0) }],
+            },
+          ]);
+        }
+      })
+      .catch(() => toast.error('Failed to load product'))
+      .finally(() => setLoading(false));
+  }, [id, isEdit, token]);
+
+  const selectedCategoryObj = useMemo(
+    () => categories.find((c) => String(c.name || '').toLowerCase() === String(form.category || '').toLowerCase()),
+    [categories, form.category]
+  );
+
+  const filteredCategories = useMemo(() => {
+    const byGender = categories.filter((c) => !c.gender || String(c.gender).toLowerCase() === form.gender.toLowerCase());
+    return byGender.length > 0 ? byGender : categories;
+  }, [categories, form.gender]);
+
+  const wearTypeOptions = useMemo(() => {
+    return Array.from(new Set(categories.map((c) => String(c.wear_type || '').trim()).filter(Boolean)));
+  }, [categories]);
+
+  const subcategoryOptions = useMemo(() => parseArr(selectedCategoryObj?.subcategories).map((s) => (typeof s === 'string' ? s : s?.name)).filter(Boolean), [selectedCategoryObj]);
+  const typeOptions = useMemo(() => {
+    const t = parseArr(selectedCategoryObj?.types);
+    return (t.length > 0 ? t : parseArr(selectedCategoryObj?.models)).map((x) => (typeof x === 'string' ? x : x?.name)).filter(Boolean);
+  }, [selectedCategoryObj]);
+  const collectionOptions = useMemo(() => parseArr(selectedCategoryObj?.collections).map((c) => (typeof c === 'string' ? c : c?.name)).filter(Boolean), [selectedCategoryObj]);
+
+  const sizeConfig = useMemo(() => {
+    const cfg = parseObj(selectedCategoryObj?.size_config);
+    return {
+      use_size: cfg.use_size !== undefined ? Boolean(cfg.use_size) : true,
+      input_type: cfg.input_type || 'manual',
+      measurement_fields: Array.isArray(cfg.measurement_fields) && cfg.measurement_fields.length > 0
+        ? cfg.measurement_fields
+        : ['Bust', 'Waist', 'Length'],
     };
-    init();
-  }, [id]);
+  }, [selectedCategoryObj]);
 
-  const fetchCategories = async () => {
-    const res = await fetch(`${BACKEND_URL}/admin/categories`, { headers });
-    const data = await res.json();
-    const cats = data.categories || [];
-    setCategories(cats);
-    return cats;
-  };
+  const mrpNum = parseFloat(form.mrp) || 0;
+  const priceNum = parseFloat(form.price) || 0;
+  const discountPercent = mrpNum > priceNum && mrpNum > 0 ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0;
 
-  const fetchProduct = async (cats) => {
-    const res = await fetch(`${BACKEND_URL}/admin/products`, { headers });
-    const data = await res.json();
-    const product = (data.products || []).find(p => String(p.id) === String(id));
-    if (product) {
-      const attrs = typeof product.custom_attributes === 'string'
-        ? JSON.parse(product.custom_attributes || '{}')
-        : (product.custom_attributes || {});
-      setForm(prev => ({
-        ...prev, ...product,
-        gender: product.gender || 'Any',
-        weight: product.weight || attrs.shipping_weight || attrs.weight || '',
-        shipping_weight: product.weight || attrs.shipping_weight || attrs.weight || '',
-        length: product.length || attrs.length || '',
-        width: product.width || attrs.width || '',
-        height: product.height || attrs.height || '',
-        images: Array.isArray(product.images) ? product.images : [],
-        search_tags: attrs.search_tags || [],
-        certificate_urls: attrs.certificate_urls || [],
-        user_manual_url: attrs.user_manual_url || '',
-        brochure_url: attrs.brochure_url || '',
-        manufacturer_name: attrs.manufacturer_name || '',
-        country_of_origin: attrs.country_of_origin || '',
-        gst_number: attrs.gst_number || '',
-        product_code: attrs.product_code || '',
-        product_type: attrs.product_type || 'Physical',
-        condition: attrs.condition || 'New',
-        seo_title: attrs.seo_title || '',
-        seo_keywords: attrs.seo_keywords || '',
-        meta_description: attrs.meta_description || '',
-        refund_available: attrs.refund_available || false,
-        custom_attributes: attrs,
-      }));
-      const cat = (cats || []).find(c => c.name === product.category);
-      if (cat) {
-        setSubcategories(cat.subcategories || []);
-        setCategoryCustomFields(cat.custom_fields || []);
-      }
-    }
-  };
-
-  const handleCategoryChange = (catName) => {
-    setForm(prev => ({ ...prev, category: catName, subcategory: '' }));
-    const cat = categories.find(c => c.name === catName);
-    setSubcategories(cat?.subcategories || []);
-    setCategoryCustomFields(cat?.custom_fields || []);
-  };
-
-  const set = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
-  const setCustomAttr = (field, value) => setForm(prev => ({
-    ...prev, custom_attributes: { ...prev.custom_attributes, [field]: value }
-  }));
-
-  const uploadFile = async (file) => {
-    const fd = new FormData();
-    fd.append('image', file);
-    fd.append('folder', 'products');
-    const res = await fetch(`${BACKEND_URL}/upload`, {
-      method: 'POST', headers, body: fd
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || data.message || 'Upload failed');
-    return data.url;
-  };
+  const totalVariantStock = useMemo(() => {
+    return variants.reduce(
+      (sum, v) => sum + (v.sizes || []).reduce((s2, sz) => s2 + Math.max(0, parseInt(sz.stock || 0, 10) || 0), 0),
+      0
+    );
+  }, [variants]);
 
   const handleMainImageUpload = async (e) => {
-    const file = e.target.files[0]; if (!file) return;
-    setUploadingField('main');
-    try { const url = await uploadFile(file); if (url) set('image_url', url); }
-    catch { toast.error('Upload failed'); } finally { setUploadingField(null); }
-  };
-
-  const handleGalleryUpload = async (e) => {
-    const files = Array.from(e.target.files); if (!files.length) return;
-    setUploadingImages(true);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingKey('main_image');
     try {
-      const urls = await Promise.all(files.map(uploadFile));
-      set('images', [...(form.images || []), ...urls.filter(Boolean)]);
-    } catch { toast.error('Upload failed'); } finally { setUploadingImages(false); }
-  };
-
-  const handleDocUpload = async (e, field) => {
-    const file = e.target.files[0]; if (!file) return;
-    setUploadingField(field);
-    try { const url = await uploadFile(file); if (url) set(field, url); }
-    catch { toast.error('Upload failed'); } finally { setUploadingField(null); }
-  };
-
-  const handleCertUpload = async (e) => {
-    const file = e.target.files[0]; if (!file) return;
-    setUploadingField('cert');
-    try {
-      const url = await uploadFile(file);
-      if (url) set('certificate_urls', [...(form.certificate_urls || []), url]);
-    } catch { toast.error('Upload failed'); } finally { setUploadingField(null); }
-  };
-
-  const addTag = (e) => {
-    if (e.key === 'Enter' || e.key === ',') {
-      e.preventDefault();
-      const tag = tagInput.trim().replace(/,$/, '');
-      if (tag && !form.search_tags.includes(tag)) set('search_tags', [...form.search_tags, tag]);
-      setTagInput('');
-    }
-  };
-
-  const handleSave = async () => {
-    const newErrors = {};
-    if (!form.name) newErrors.name = true;
-    if (!form.category) newErrors.category = true;
-    if (!form.price) newErrors.price = true;
-    if (!form.mrp) newErrors.mrp = true;
-    if (!form.stock) newErrors.stock = true;
-    if (!form.description) newErrors.description = true;
-
-    const pWeight = parseFloat(form.shipping_weight || form.weight || 0);
-    const pLen = parseFloat(form.length || 0);
-    const pWid = parseFloat(form.width || 0);
-    const pHgt = parseFloat(form.height || 0);
-
-    if (!pWeight || pWeight <= 0) newErrors.shipping_weight = true;
-    if (!pLen || pLen <= 0) newErrors.length = true;
-    if (!pWid || pWid <= 0) newErrors.width = true;
-    if (!pHgt || pHgt <= 0) newErrors.height = true;
-
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
-      if (newErrors.shipping_weight || newErrors.length || newErrors.width || newErrors.height) {
-        toast.error('Please enter valid package dimensions (Length, Width, Height) and estimated packed weight.');
-        setActiveTab('shipping');
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await fetch(`${BACKEND_URL}/admin/upload`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: fd,
+      });
+      const data = await res.json();
+      if (data.url) {
+        setField('image_url', data.url);
+        toast.success('Main display image uploaded');
       } else {
-        toast.error('Please fill in all required fields');
-        if (newErrors.name || newErrors.category || newErrors.description) setActiveTab('basic');
-        else if (newErrors.price || newErrors.mrp || newErrors.stock) setActiveTab('pricing');
+        toast.error(data.error || 'Upload failed');
       }
-      return;
+    } catch {
+      toast.error('Image upload failed');
+    } finally {
+      setUploadingKey(null);
     }
-    setErrors({});
+  };
+
+  const handleVariantImageUpload = async (colorIdx, e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    setUploadingKey(`color_${colorIdx}`);
+    try {
+      const uploadedUrls = [];
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('image', file);
+        const res = await fetch(`${BACKEND_URL}/admin/upload`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: fd,
+        });
+        const data = await res.json();
+        if (data.url) uploadedUrls.push(data.url);
+      }
+      if (uploadedUrls.length > 0) {
+        setVariants((prev) =>
+          prev.map((v, idx) => (idx === colorIdx ? { ...v, images: [...(v.images || []), ...uploadedUrls] } : v))
+        );
+        toast.success(`Uploaded ${uploadedUrls.length} photo(s)`);
+      }
+    } catch {
+      toast.error('Image upload failed');
+    } finally {
+      setUploadingKey(null);
+    }
+  };
+
+  const addColorVariant = () => {
+    setVariants((prev) => [
+      ...prev,
+      { color: '', images: [], sizes: [{ size: sizeConfig.input_type === 'free' ? 'Free Size' : 'M', measurements: {}, stock: 5 }] },
+    ]);
+  };
+
+  const updateColorName = (cIdx, val) => {
+    setVariants((prev) => prev.map((v, i) => (i === cIdx ? { ...v, color: val } : v)));
+  };
+
+  const removeColorVariant = (cIdx) => {
+    if (variants.length <= 1) return;
+    setVariants((prev) => prev.filter((_, i) => i !== cIdx));
+  };
+
+  const addSizeRow = (cIdx) => {
+    setVariants((prev) =>
+      prev.map((v, i) =>
+        i === cIdx
+          ? { ...v, sizes: [...(v.sizes || []), { size: 'L', measurements: {}, stock: 5 }] }
+          : v
+      )
+    );
+  };
+
+  const updateSizeRow = (cIdx, sIdx, patch) => {
+    setVariants((prev) =>
+      prev.map((v, i) =>
+        i === cIdx
+          ? { ...v, sizes: v.sizes.map((s, j) => (j === sIdx ? { ...s, ...patch } : s)) }
+          : v
+      )
+    );
+  };
+
+  const removeSizeRow = (cIdx, sIdx) => {
+    setVariants((prev) =>
+      prev.map((v, i) =>
+        i === cIdx && v.sizes.length > 1
+          ? { ...v, sizes: v.sizes.filter((_, j) => j !== sIdx) }
+          : v
+      )
+    );
+  };
+
+  const validateStep = (targetStep) => {
+    if (targetStep === 1) {
+      if (!form.category.trim()) {
+        toast.error('Please select a Category');
+        return false;
+      }
+    }
+    if (targetStep === 2) {
+      if (!form.name.trim()) {
+        toast.error('Please enter Product Name');
+        return false;
+      }
+    }
+    if (targetStep === 3) {
+      if (!priceNum || priceNum <= 0) {
+        toast.error('Please enter a valid Selling Price');
+        return false;
+      }
+      const hasAnyImage = Boolean(form.image_url) || variants.some((v) => (v.images || []).length > 0);
+      if (!hasAnyImage) {
+        toast.error('Please upload a Main Display Image or at least 1 color photo');
+        return false;
+      }
+    }
+    if (targetStep === 4) {
+      if (!form.shipping_weight || !form.length || !form.width || !form.height) {
+        toast.error('Please enter Courier Package Weight and L×W×H dimensions');
+        return false;
+      }
+      if (form.return_days === '' || form.return_days === null || form.return_days === undefined) {
+        toast.error('Please select a Return Policy');
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const handleNext = () => {
+    if (!validateStep(step)) return;
+    setStep((s) => Math.min(5, s + 1));
+  };
+
+  const handleSubmit = async (submitStatus = form.status || 'approved') => {
+    for (const s of [1, 2, 3, 4]) {
+      if (!validateStep(s)) {
+        setStep(s);
+        return;
+      }
+    }
 
     setSaving(true);
     try {
-      const extraAttrs = {
-        ...form.custom_attributes,
-        user_manual_url: form.user_manual_url, brochure_url: form.brochure_url,
-        certificate_urls: form.certificate_urls,
-        manufacturer_name: form.manufacturer_name, country_of_origin: form.country_of_origin,
-        hsn_code: form.hsn_code,
-        gst_number: form.gst_number,
-        product_code: form.product_code, product_type: form.product_type,
-        condition: form.condition, seo_title: form.seo_title,
-        seo_keywords: form.seo_keywords, meta_description: form.meta_description,
-        search_tags: form.search_tags, refund_available: form.refund_available,
-        shipping_weight: String(pWeight),
-        length: String(pLen),
-        width: String(pWid),
-        height: String(pHgt),
+      const variantImgs = variants.flatMap((v) => v.images || []);
+      const mainImg = form.image_url || variantImgs[0] || '';
+      const allImgs = Array.from(new Set([mainImg, ...variantImgs].filter(Boolean)));
+
+      const normalizedVariants = variants.map((v) => ({
+        color: v.color || 'Default',
+        images: v.images || [],
+        sizes: (v.sizes || []).map((s) => ({
+          size: sizeConfig.input_type === 'free' ? 'Free Size' : (s.size || 'Free Size'),
+          measurements: s.measurements || {},
+          stock: Math.max(0, parseInt(s.stock || 0, 10) || 0),
+          price: priceNum,
+          mrp: mrpNum > 0 ? mrpNum : priceNum,
+        })),
+      }));
+
+      const returnPolicyLabel = form.return_days > 0 ? `${form.return_days} Days Return` : 'No Return';
+
+      const payload = {
+        name: form.name.trim(),
+        slug: `${form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
+        short_description: form.short_description.trim(),
+        description: form.description.trim(),
+        gender: form.gender,
+        category: form.category,
+        subcategory: form.subcategory,
+        model: form.type,
+        price: priceNum,
+        mrp: mrpNum > 0 ? mrpNum : priceNum,
+        stock: totalVariantStock,
+        image_url: mainImg,
+        images: allImgs,
+        sizes: normalizedVariants,
+        variants: normalizedVariants,
+        weight: form.shipping_weight,
+        length: form.length,
+        width: form.width,
+        height: form.height,
+        return_days: Number(form.return_days || 0),
+        return_policy: returnPolicyLabel,
+        vendor_id: form.vendor_id ? Number(form.vendor_id) : null,
+        status: submitStatus,
+        is_bestseller: form.is_bestseller,
+        is_trending: form.is_trending,
+        is_offer: form.is_offer,
+        custom_attributes: {
+          wear_type: form.wear_type,
+          subcategory: form.subcategory,
+          fabric: form.subcategory,
+          type: form.type,
+          collection: form.collection,
+          shipping_weight: form.shipping_weight,
+          length: form.length,
+          width: form.width,
+          height: form.height,
+          return_days: Number(form.return_days || 0),
+          return_policy: returnPolicyLabel,
+          remarks: form.remarks.trim(),
+          size_chart_url: selectedCategoryObj?.customer_size_chart_url || selectedCategoryObj?.vendor_size_chart_url || '',
+        },
       };
 
-      const body = {
-        name: form.name,
-        slug: (form.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
-        sku: form.sku, barcode: form.barcode, brand: form.brand, gender: form.gender,
-        category: form.category, subcategory: form.subcategory,
-        short_description: form.short_description, description: form.description,
-        image_url: form.image_url || (form.images?.[0] || ''),
-        images: form.images || [],
-        price: parseFloat(form.price) || 0,
-        mrp: parseFloat(form.mrp) || 0,
-        cost_price: parseFloat(form.cost_price) || 0,
-        gst_percent: parseFloat(form.gst_percent) || 0,
-        stock: parseInt(form.stock) || 0,
-        stock_status: form.stock_status,
-        min_order_qty: parseInt(form.min_order_qty) || 1,
-        max_order_qty: parseInt(form.max_order_qty) || null,
-        low_stock_alert: parseInt(form.low_stock_alert) || null,
-        cod_available: form.cod_available, free_shipping: form.free_shipping,
-        weight: String(pWeight), length: String(pLen), width: String(pWid), height: String(pHgt),
-        material: form.material, hsn_code: form.hsn_code,
-        warranty: form.warranty, return_policy: form.return_policy,
-        replacement_policy: form.replacement_policy,
-        is_active: form.is_active, is_bestseller: form.is_bestseller,
-        is_trending: form.is_trending, is_offer: form.is_offer,
-        status: form.status,
-        custom_attributes: JSON.stringify(extraAttrs),
-      };
-
-      const url = isEdit
-        ? `${BACKEND_URL}/admin/products/${id}`
-        : `${BACKEND_URL}/admin/products`;
-
+      const url = isEdit ? `${BACKEND_URL}/admin/products/${id}` : `${BACKEND_URL}/admin/products`;
       const res = await fetch(url, {
         method: isEdit ? 'PUT' : 'POST',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
       });
-      const resData = await res.json();
-      if (!res.ok) { toast.error(resData.error || 'Save failed'); return; }
-      if (resData.product) {
-        useStoreData.getState().updateProductInStore(resData.product);
-        useStoreData.getState().refreshProducts();
-      }
-      toast.success(isEdit ? '✅ Product updated!' : '✅ Product created!');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save product');
+
+      toast.success(isEdit ? 'Product updated!' : 'Product created!');
       navigate('/admin/products');
-    } catch { toast.error('An error occurred'); }
-    finally { setSaving(false); }
-  };
-
-  const UploadBtn = ({ label, accept = 'image/*', onUpload, loading }) => (
-    <label className="relative inline-flex items-center gap-2 cursor-pointer px-4 py-2 bg-gray-50 border border-dashed border-gray-300 rounded-xl text-sm text-gray-600 hover:bg-green-50 hover:border-[#036e26] transition-colors">
-      <input type="file" accept={accept} onChange={onUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
-      <Upload className="w-4 h-4" />
-      {loading ? 'Uploading...' : label}
-    </label>
-  );
-
-  const renderTabContent = () => {
-    switch (activeTab) {
-      case 'basic': return (
-        <div className="space-y-5">
-          <Section title="Product Identity">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Product Name" required>
-                <Input value={form.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Premium Cotton T-Shirt" error={errors.name} />
-              </Field>
-              <Field label="Product SKU"><Input value={form.sku} onChange={e => set('sku', e.target.value)} placeholder="e.g. SKU-001" /></Field>
-              <Field label="Barcode (Optional)"><Input value={form.barcode} onChange={e => set('barcode', e.target.value)} placeholder="EAN / UPC" /></Field>
-              <Field label="Product Code"><Input value={form.product_code} onChange={e => set('product_code', e.target.value)} placeholder="Internal code" /></Field>
-              <Field label="Brand"><Input value={form.brand} onChange={e => set('brand', e.target.value)} placeholder="e.g. Samsung" /></Field>
-              <Field label="Gender">
-                <Select value={form.gender} onChange={e => set('gender', e.target.value)}>
-                  <option value="Any">Any</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Others">Others</option>
-                </Select>
-              </Field>
-            </div>
-          </Section>
-          <Section title="Category">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Product Category" required hint={categories.length === 0 ? "You haven't selected any categories yet." : ""}>
-                <Select value={form.category} onChange={e => handleCategoryChange(e.target.value)} error={errors.category}>
-                  <option value="">Select Category</option>
-                  {categories.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
-                </Select>
-              </Field>
-              <Field label="Sub Category">
-                <Select value={form.subcategory} onChange={e => set('subcategory', e.target.value)}>
-                  <option value="">Select Sub Category</option>
-                  {subcategories.map((s, i) => <option key={i} value={typeof s === 'string' ? s : s.name}>{typeof s === 'string' ? s : s.name}</option>)}
-                </Select>
-              </Field>
-            </div>
-          </Section>
-          <Section title="Description">
-            <Field label="Short Description"><Input value={form.short_description} onChange={e => set('short_description', e.target.value)} placeholder="One-line summary..." /></Field>
-            <Field label="Product Description" required hint="Full product details, features, specifications">
-              <Textarea rows={5} value={form.description} onChange={e => set('description', e.target.value)} placeholder="Write a detailed product description..." error={errors.description} />
-            </Field>
-          </Section>
-        </div>
-      );
-
-      case 'media': return (
-        <div className="space-y-5">
-          <Section title="Main Product Image">
-            <div className="flex items-start gap-4">
-              <div className="w-28 h-28 rounded-2xl border-2 border-dashed border-gray-200 overflow-hidden flex items-center justify-center bg-gray-50 flex-shrink-0">
-                {form.image_url ? <img src={form.image_url} alt="Main" className="w-full h-full object-cover" /> : <Package className="w-8 h-8 text-gray-300" />}
-              </div>
-              <div className="space-y-2">
-                <UploadBtn label="Upload Main Image" onUpload={handleMainImageUpload} loading={uploadingField === 'main'} />
-                {form.image_url && <button onClick={() => set('image_url', '')} className="flex items-center gap-1 text-xs text-red-500"><X className="w-3 h-3" /> Remove</button>}
-                <p className="text-xs text-gray-400">Recommended: 800×800px</p>
-              </div>
-            </div>
-          </Section>
-          <Section title="Gallery Images">
-            <div className="flex flex-wrap gap-3 mb-3">
-              {(form.images || []).map((url, i) => (
-                <div key={i} className="relative group">
-                  <img src={url} alt="" className="w-20 h-20 object-cover rounded-xl border border-gray-200" />
-                  <button onClick={() => set('images', form.images.filter((_, idx) => idx !== i))}
-                    className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              ))}
-              <label className="w-20 h-20 rounded-xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center cursor-pointer hover:border-[#036e26] hover:bg-green-50 transition-colors relative">
-                <input type="file" multiple accept="image/*" onChange={handleGalleryUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
-                <Plus className="w-5 h-5 text-gray-400" />
-                <span className="text-[10px] text-gray-400 mt-1">Add</span>
-              </label>
-            </div>
-            {uploadingImages && <p className="text-xs text-[#036e26]">Uploading...</p>}
-          </Section>
-        </div>
-      );
-
-      case 'pricing': return (
-        <div className="space-y-5">
-          <Section title="Pricing">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <Field label="Regular Price (₹)" required>
-                <Input type="number" min="0" value={form.price} onChange={e => set('price', e.target.value)} placeholder="0.00" error={errors.price} />
-              </Field>
-              <Field label="MRP (₹)" required hint="Maximum Retail Price">
-                <Input type="number" min="0" value={form.mrp} onChange={e => set('mrp', e.target.value)} placeholder="0.00" error={errors.mrp} />
-              </Field>
-            </div>
-          </Section>
-          <Section title="Stock & Inventory">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <Field label="Stock Quantity" required>
-                <Input type="number" min="0" value={form.stock} onChange={e => set('stock', e.target.value)} placeholder="0" error={errors.stock} />
-              </Field>
-              <Field label="Stock Status"><Select value={form.stock_status} onChange={e => set('stock_status', e.target.value)}>{STOCK_STATUS_OPTS.map(s => <option key={s}>{s}</option>)}</Select></Field>
-              <Field label="Low Stock Alert"><Input type="number" min="0" value={form.low_stock_alert} onChange={e => set('low_stock_alert', e.target.value)} placeholder="e.g. 5" /></Field>
-            </div>
-          </Section>
-        </div>
-      );
-
-      case 'shipping': {
-        const pWeight = parseFloat(form.shipping_weight || form.weight || 0);
-        const pLen = parseFloat(form.length || 0);
-        const pWid = parseFloat(form.width || 0);
-        const pHgt = parseFloat(form.height || 0);
-        const volWeight = (pLen > 0 && pWid > 0 && pHgt > 0) ? ((pLen * pWid * pHgt) / 5000) : 0;
-        const chargeableWeight = Math.max(pWeight, volWeight);
-
-        return (
-          <div className="space-y-5">
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs sm:text-sm flex items-start gap-3">
-              <span className="text-lg leading-none">⚠️</span>
-              <div>
-                <strong className="font-semibold block mb-0.5">Important Courier Measurement Policy:</strong>
-                Enter the estimated packed weight and parcel dimensions, including packaging. These details are used to estimate shipping charges. Incorrect measurements may result in additional courier charges.
-              </div>
-            </div>
-
-            <Section title="Packaging & Shipping Measurements">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Field label="Estimated Packed Weight (kg)" required hint="Include final packaging">
-                  <Input type="number" step="0.01" min="0" value={form.shipping_weight || form.weight} onChange={e => { set('shipping_weight', e.target.value); set('weight', e.target.value); }} placeholder="e.g. 0.5" />
-                </Field>
-                <Field label="Length (cm)" required hint="Parcel length">
-                  <Input type="number" step="0.1" min="0" value={form.length} onChange={e => set('length', e.target.value)} placeholder="e.g. 20" />
-                </Field>
-                <Field label="Width (cm)" required hint="Parcel width">
-                  <Input type="number" step="0.1" min="0" value={form.width} onChange={e => set('width', e.target.value)} placeholder="e.g. 15" />
-                </Field>
-                <Field label="Height (cm)" required hint="Parcel height">
-                  <Input type="number" step="0.1" min="0" value={form.height} onChange={e => set('height', e.target.value)} placeholder="e.g. 10" />
-                </Field>
-              </div>
-
-              {/* Live Volumetric Calculation Preview */}
-              <div className="mt-4 p-3.5 bg-blue-50 border border-blue-100 rounded-xl flex flex-wrap items-center justify-between text-xs sm:text-sm text-blue-900 gap-2">
-                <div>
-                  <span className="font-medium text-gray-600">Volumetric Weight ((L×W×H)/5000):</span>{' '}
-                  <strong className="text-blue-950 font-bold">{volWeight.toFixed(3)} kg</strong>
-                </div>
-                <div>
-                  <span className="font-medium text-gray-600">Chargeable Courier Weight:</span>{' '}
-                  <strong className="text-[#036e26] font-bold text-sm sm:text-base">{chargeableWeight.toFixed(3)} kg</strong>
-                  <span className="text-[11px] text-gray-500 ml-1.5">(Courier bills the higher of actual vs volumetric)</span>
-                </div>
-              </div>
-            </Section>
-
-            <Section title="Material & Classification">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field label="Material"><Input value={form.material} onChange={e => set('material', e.target.value)} placeholder="e.g. Cotton, Silk, Plastic" /></Field>
-              </div>
-            </Section>
-          </div>
-        );
-      }
-
-      case 'seo': return (
-        <div className="space-y-5">
-          <Section title="SEO Details">
-            <Field label="SEO Title" hint="Max 60 chars"><Input value={form.seo_title} onChange={e => set('seo_title', e.target.value)} placeholder="SEO title..." maxLength={60} /></Field>
-            <Field label="SEO Keywords"><Input value={form.seo_keywords} onChange={e => set('seo_keywords', e.target.value)} placeholder="keyword1, keyword2" /></Field>
-            <Field label="Meta Description" hint="Max 160 chars"><Textarea rows={3} value={form.meta_description} onChange={e => set('meta_description', e.target.value)} maxLength={160} /></Field>
-          </Section>
-          <Section title="Search Tags">
-            <Field label="Search Tags" hint="Press Enter to add">
-              <div className="border border-gray-200 rounded-xl p-2 bg-white min-h-[48px] flex flex-wrap gap-2 focus-within:ring-2 focus-within:ring-[#036e26]/30">
-                {form.search_tags.map((tag, i) => (
-                  <span key={i} className="flex items-center gap-1 px-2.5 py-1 bg-green-100 text-[#036e26] rounded-lg text-xs font-semibold">
-                    {tag}
-                    <button onClick={() => set('search_tags', form.search_tags.filter((_, idx) => idx !== i))}><X className="w-3 h-3" /></button>
-                  </span>
-                ))}
-                <input value={tagInput} onChange={e => setTagInput(e.target.value)} onKeyDown={addTag}
-                  placeholder={form.search_tags.length === 0 ? 'Add tags...' : ''}
-                  className="flex-1 min-w-[120px] text-sm outline-none border-none bg-transparent p-1" />
-              </div>
-            </Field>
-          </Section>
-        </div>
-      );
-
-      case 'extra': return (
-        <div className="space-y-5">
-          <Section title="Warranty & Policies">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Warranty Period"><Input value={form.warranty} onChange={e => set('warranty', e.target.value)} placeholder="e.g. 1 Year" /></Field>
-              <Field label="Return Policy"><Input value={form.return_policy} onChange={e => set('return_policy', e.target.value)} placeholder="e.g. 7 Days" /></Field>
-              <Field label="Replacement Policy"><Input value={form.replacement_policy} onChange={e => set('replacement_policy', e.target.value)} placeholder="e.g. 7 Days" /></Field>
-            </div>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={form.refund_available} onChange={e => set('refund_available', e.target.checked)} className="w-4 h-4 rounded" />
-              <span className="text-sm font-medium text-gray-700">Refund Available</span>
-            </label>
-          </Section>
-          <Section title="Documents">
-            <Field label="User Manual">
-              <div className="flex items-center gap-3">
-                {form.user_manual_url && <a href={form.user_manual_url} target="_blank" rel="noreferrer" className="text-xs text-blue-500 underline">View</a>}
-                <UploadBtn label="Upload Manual" accept="application/pdf,image/*" onUpload={e => handleDocUpload(e, 'user_manual_url')} loading={uploadingField === 'user_manual_url'} />
-              </div>
-            </Field>
-            <Field label="Product Brochure">
-              <div className="flex items-center gap-3">
-                {form.brochure_url && <a href={form.brochure_url} target="_blank" rel="noreferrer" className="text-xs text-blue-500 underline">View</a>}
-                <UploadBtn label="Upload Brochure" accept="application/pdf,image/*" onUpload={e => handleDocUpload(e, 'brochure_url')} loading={uploadingField === 'brochure_url'} />
-              </div>
-            </Field>
-            <Field label="Certificates">
-              <div className="flex flex-wrap gap-2 mb-2">
-                {(form.certificate_urls || []).map((url, i) => (
-                  <div key={i} className="flex items-center gap-1 bg-gray-100 rounded-lg px-2 py-1 text-xs">
-                    <a href={url} target="_blank" rel="noreferrer" className="text-blue-500 underline">Cert {i+1}</a>
-                    <button onClick={() => set('certificate_urls', form.certificate_urls.filter((_, idx) => idx !== i))}><X className="w-3 h-3 text-red-400" /></button>
-                  </div>
-                ))}
-              </div>
-              <UploadBtn label="Add Certificate" accept="application/pdf,image/*" onUpload={handleCertUpload} loading={uploadingField === 'cert'} />
-            </Field>
-          </Section>
-          <Section title="Manufacturer & Tax">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Manufacturer Name"><Input value={form.manufacturer_name} onChange={e => set('manufacturer_name', e.target.value)} /></Field>
-              <Field label="Country of Origin"><Input value={form.country_of_origin} onChange={e => set('country_of_origin', e.target.value)} placeholder="e.g. India" /></Field>
-              <Field label="HSN Code"><Input value={form.hsn_code} onChange={e => set('hsn_code', e.target.value)} /></Field>
-              <Field label="GST Number"><Input value={form.gst_number} onChange={e => set('gst_number', e.target.value)} /></Field>
-            </div>
-          </Section>
-          {categoryCustomFields.length > 0 && (
-            <Section title={`Custom Fields (${form.category})`}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {categoryCustomFields.map((field, idx) => {
-                  const val = form.custom_attributes?.[field.name] || '';
-                  return (
-                    <Field key={idx} label={field.name} required={field.required}>
-                      {field.type === 'number' ? <Input type="number" value={val} onChange={e => setCustomAttr(field.name, e.target.value)} />
-                      : field.type === 'long_text' ? <Textarea rows={3} value={val} onChange={e => setCustomAttr(field.name, e.target.value)} />
-                      : field.type === 'upload' ? (
-                        <div className="flex items-center gap-2">
-                          {val && <a href={val} target="_blank" rel="noreferrer" className="text-xs text-blue-500 underline">View</a>}
-                          <label className="relative inline-flex items-center gap-2 cursor-pointer px-3 py-2 bg-gray-50 border border-dashed border-gray-300 rounded-xl text-xs text-gray-600 hover:bg-green-50 transition-colors">
-                            <input type="file" className="absolute inset-0 opacity-0 cursor-pointer"
-                              onChange={async (e) => { const f = e.target.files[0]; if (!f) return; setUploadingField(field.name); const u = await uploadFile(f); if (u) setCustomAttr(field.name, u); setUploadingField(null); }} />
-                            <Upload className="w-3.5 h-3.5" />{uploadingField === field.name ? 'Uploading...' : 'Upload'}
-                          </label>
-                        </div>
-                      ) : <Input value={val} onChange={e => setCustomAttr(field.name, e.target.value)} />}
-                    </Field>
-                  );
-                })}
-              </div>
-            </Section>
-          )}
-        </div>
-      );
-
-      case 'admin': return (
-        <div className="space-y-5">
-          <Section title="Publication Status">
-            <Field label="Product Status">
-              <Select value={form.status} onChange={e => set('status', e.target.value)}>
-                <option value="approved">Approved (Live)</option>
-                <option value="pending">Pending Review</option>
-                <option value="draft">Draft</option>
-                <option value="rejected">Rejected</option>
-              </Select>
-            </Field>
-          </Section>
-          <Section title="Product Flags">
-            <p className="text-xs text-gray-500 mb-3">These flags control where this product appears on the storefront.</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="flex items-center gap-3 p-3 border border-gray-200 rounded-xl cursor-pointer hover:bg-gray-50 transition-colors">
-                <input type="checkbox" checked={form.is_active} onChange={e => set('is_active', e.target.checked)} className="w-4 h-4 rounded text-[#036e26]" />
-                <div>
-                  <p className="text-sm font-semibold text-gray-800">Active</p>
-                  <p className="text-xs text-gray-400">Product is visible on the storefront</p>
-                </div>
-              </label>
-              <label className="flex items-center gap-3 p-3 border border-gray-200 rounded-xl cursor-pointer hover:bg-gray-50 transition-colors">
-                <input type="checkbox" checked={form.is_bestseller} onChange={e => set('is_bestseller', e.target.checked)} className="w-4 h-4 rounded" />
-                <div>
-                  <p className="text-sm font-semibold text-gray-800 flex items-center gap-1"><Star className="w-3.5 h-3.5 text-amber-400" /> Bestseller</p>
-                  <p className="text-xs text-gray-400">Shows in Bestsellers section</p>
-                </div>
-              </label>
-              <label className="flex items-center gap-3 p-3 border border-gray-200 rounded-xl cursor-pointer hover:bg-gray-50 transition-colors">
-                <input type="checkbox" checked={form.is_trending} onChange={e => set('is_trending', e.target.checked)} className="w-4 h-4 rounded" />
-                <div>
-                  <p className="text-sm font-semibold text-gray-800 flex items-center gap-1"><TrendingUp className="w-3.5 h-3.5 text-blue-500" /> Trending</p>
-                  <p className="text-xs text-gray-400">Shows in Trending section</p>
-                </div>
-              </label>
-              <label className="flex items-center gap-3 p-3 border border-gray-200 rounded-xl cursor-pointer hover:bg-gray-50 transition-colors">
-                <input type="checkbox" checked={form.is_offer} onChange={e => set('is_offer', e.target.checked)} className="w-4 h-4 rounded" />
-                <div>
-                  <p className="text-sm font-semibold text-gray-800 flex items-center gap-1"><Tag className="w-3.5 h-3.5 text-[#012980]" /> Special Offer</p>
-                  <p className="text-xs text-gray-400">Shows in Offers section</p>
-                </div>
-              </label>
-            </div>
-          </Section>
-        </div>
-      );
-
-      default: return null;
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSaving(false);
     }
   };
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-gray-200 border-t-[#036e26] rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Top Bar */}
-      <div className="sticky top-0 z-40 bg-white border-b border-gray-100 shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <button onClick={() => navigate('/admin/products')}
-              className="p-2 text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded-xl transition-colors flex-shrink-0">
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-            <div className="min-w-0">
-              <p className="text-xs text-gray-400">Admin Panel</p>
-              <h1 className="text-base font-bold text-gray-900 truncate">{isEdit ? 'Edit Product' : 'Add New Product'}</h1>
-            </div>
-          </div>
-          <button onClick={handleSave} disabled={saving}
-            className="flex items-center gap-2 px-5 py-2 bg-[#036e26] text-white rounded-xl text-sm font-semibold hover:bg-[#02561d] transition-colors disabled:opacity-50 shadow-sm">
-            {saving ? (
-              <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-            ) : (
-              <Save className="w-4 h-4" />
-            )}
-            {saving ? 'Saving...' : (isEdit ? 'Save Changes' : 'Create Product')}
+    <div className="max-w-4xl mx-auto pb-16 space-y-6">
+      <div className="bg-gradient-to-r from-[#036e26] via-[#047857] to-[#012980] rounded-2xl p-5 text-white shadow-md flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={() => navigate('/admin/products')} className="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition">
+            <ArrowLeft className="w-5 h-5" />
           </button>
+          <div>
+            <h1 className="text-lg sm:text-xl font-extrabold">{isEdit ? 'Admin – Edit Product' : 'Admin – Add Product'}</h1>
+            <p className="text-xs text-emerald-100">Same 5-step structure as Vendor Product Addition</p>
+          </div>
+        </div>
+        <span className="px-3 py-1 rounded-full bg-white/15 text-xs font-bold shrink-0">Step {step} of 5</span>
+      </div>
+
+      {/* 5-Step Progress */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-2xs">
+        <div className="flex items-center justify-between gap-1">
+          {STEPS.map((s) => {
+            const active = step === s.id;
+            const done = step > s.id;
+            return (
+              <button key={s.id} type="button" onClick={() => setStep(s.id)} className="flex-1 flex flex-col items-center gap-1.5">
+                <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-extrabold border-2 transition-all ${
+                  active ? 'bg-[#036e26] border-[#036e26] text-white shadow-sm' : done ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-gray-50 border-gray-200 text-gray-500'
+                }`}>
+                  {done ? '✓' : s.id}
+                </div>
+                <span className={`text-[11px] font-bold text-center ${active ? 'text-[#036e26]' : 'text-gray-500'}`}>{s.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
-        <div className="flex gap-6">
-          {/* Sidebar */}
-          <aside className="hidden md:block w-52 flex-shrink-0">
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-2 sticky top-20">
-              {TABS.map(tab => {
-                const Icon = tab.icon;
-                return (
-                  <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left ${activeTab === tab.id ? 'bg-[#036e26]/10 text-[#036e26] font-semibold' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'}`}>
-                    <Icon className="w-4 h-4 flex-shrink-0" />
-                    {tab.label}
-                    {activeTab === tab.id && <ChevronRight className="w-3.5 h-3.5 ml-auto" />}
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-2xs space-y-5">
+        {step === 1 && (
+          <div className="space-y-4">
+            <h2 className="text-base font-extrabold text-gray-900">1. Product Classification</h2>
+            <div>
+              <label className="block text-xs font-bold text-gray-600 uppercase mb-2">Gender *</label>
+              <div className="grid grid-cols-2 gap-3 max-w-sm">
+                {['Men', 'Women'].map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => {
+                      setField('gender', g);
+                      setField('category', '');
+                      setField('subcategory', '');
+                      setField('type', '');
+                      setField('collection', '');
+                    }}
+                    className={`py-2.5 px-4 rounded-xl text-sm font-extrabold border-2 transition-all ${
+                      form.gender === g ? 'bg-[#036e26] text-white border-[#036e26] shadow-sm' : 'bg-white text-gray-700 border-gray-200'
+                    }`}
+                  >
+                    {g}
                   </button>
-                );
-              })}
+                ))}
+              </div>
             </div>
-          </aside>
 
-          {/* Mobile tabs */}
-          <div className="md:hidden w-full mb-4">
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {TABS.map(tab => {
-                const Icon = tab.icon;
-                return (
-                  <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                    className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${activeTab === tab.id ? 'bg-[#036e26] text-white' : 'bg-white text-gray-500 border border-gray-200'}`}>
-                    <Icon className="w-3.5 h-3.5" />
-                    {tab.label}
-                  </button>
-                );
-              })}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Wear Type *</label>
+                <input
+                  list="admin-wear-types"
+                  value={form.wear_type}
+                  onChange={(e) => setField('wear_type', e.target.value)}
+                  placeholder="Enter or pick Wear Type"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold"
+                />
+                <datalist id="admin-wear-types">
+                  {wearTypeOptions.map((w) => <option key={w} value={w} />)}
+                </datalist>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Category *</label>
+                <select
+                  value={form.category}
+                  onChange={(e) => {
+                    const cName = e.target.value;
+                    const catObj = categories.find((c) => c.name === cName);
+                    setField('category', cName);
+                    if (catObj?.wear_type) setField('wear_type', catObj.wear_type);
+                    setField('subcategory', '');
+                    setField('type', '');
+                    setField('collection', '');
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold"
+                >
+                  <option value="">Select Category</option>
+                  {filteredCategories.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Subcategory (Fabric)</label>
+                {subcategoryOptions.length > 0 ? (
+                  <select value={form.subcategory} onChange={(e) => setField('subcategory', e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold">
+                    <option value="">Select Fabric / Subcategory</option>
+                    {subcategoryOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                ) : (
+                  <input value={form.subcategory} onChange={(e) => setField('subcategory', e.target.value)} placeholder="e.g. Silk, Cotton" className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm" />
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Type (Style / Design)</label>
+                {typeOptions.length > 0 ? (
+                  <select value={form.type} onChange={(e) => setField('type', e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold">
+                    <option value="">Select Type / Style</option>
+                    {typeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                ) : (
+                  <input value={form.type} onChange={(e) => setField('type', e.target.value)} placeholder="e.g. A-Line, Banarasi" className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm" />
+                )}
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Collection (Occasion)</label>
+                {collectionOptions.length > 0 ? (
+                  <select value={form.collection} onChange={(e) => setField('collection', e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold">
+                    <option value="">Select Collection</option>
+                    {collectionOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                ) : (
+                  <input value={form.collection} onChange={(e) => setField('collection', e.target.value)} placeholder="e.g. Party Wear, Wedding Wear" className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm" />
+                )}
+              </div>
             </div>
           </div>
+        )}
 
-          <main className="flex-1 min-w-0">
-            {renderTabContent()}
-          </main>
-        </div>
+        {step === 2 && (
+          <div className="space-y-4">
+            <h2 className="text-base font-extrabold text-gray-900">2. Product Details</h2>
+            <div>
+              <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Product Name *</label>
+              <input value={form.name} onChange={(e) => setField('name', e.target.value)} placeholder="e.g. Kanchipuram Silk Saree" className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Short Summary</label>
+              <input value={form.short_description} onChange={(e) => setField('short_description', e.target.value)} placeholder="One-line highlight" className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Remarks (e.g. 1 Meter, 2 Meter)</label>
+              <input value={form.remarks} onChange={(e) => setField('remarks', e.target.value)} placeholder="e.g. 1 Meter, 2 Meter, Unstitched Blouse" className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Product Description (Optional)</label>
+              <textarea rows={5} value={form.description} onChange={(e) => setField('description', e.target.value)} placeholder="Describe fabric, work, fit, and care..." className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-sm" />
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold text-gray-900">3. Price, Color &amp; Variants</h2>
+              <span className="text-xs font-bold text-gray-500">Total Stock: <strong className="text-[#036e26]">{totalVariantStock}</strong></span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-emerald-50/40 border border-emerald-100 rounded-2xl p-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">MRP Price (₹) *</label>
+                <input type="number" min="0" value={form.mrp} onChange={(e) => setField('mrp', e.target.value)} placeholder="2999" className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-bold" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Selling Price (₹) *</label>
+                <input type="number" min="0" value={form.price} onChange={(e) => setField('price', e.target.value)} placeholder="1999" className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-bold" />
+              </div>
+              <div className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 text-white text-sm font-extrabold text-center flex items-center justify-center gap-1.5">
+                <Tag className="w-4 h-4" />
+                {discountPercent > 0 ? `${discountPercent}% OFF` : '0% OFF'}
+              </div>
+            </div>
+
+            {/* Main Display Image */}
+            <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/30 space-y-2">
+              <p className="text-xs font-extrabold text-gray-900 uppercase">Main Display Image (Cover Photo) *</p>
+              <div className="flex items-center gap-3 pt-1">
+                {form.image_url && (
+                  <div className="relative w-20 h-20 rounded-xl overflow-hidden border-2 border-[#036e26] bg-white shrink-0">
+                    <img src={form.image_url} alt="Main Display" className="w-full h-full object-cover" />
+                    <button type="button" onClick={() => setField('image_url', '')} className="absolute top-0.5 right-0.5 w-5 h-5 bg-red-600 text-white rounded-full flex items-center justify-center text-[10px]">✕</button>
+                  </div>
+                )}
+                <label className="px-4 py-3 rounded-xl border-2 border-dashed border-emerald-300 bg-white hover:bg-emerald-50 flex items-center gap-2 cursor-pointer text-[#036e26] text-xs font-bold">
+                  <input type="file" accept="image/*" onChange={handleMainImageUpload} className="hidden" />
+                  <Upload className="w-4 h-4" />
+                  {uploadingKey === 'main_image' ? 'Uploading...' : (form.image_url ? 'Change Display Image' : 'Upload Display Image')}
+                </label>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {variants.map((variant, cIdx) => (
+                <div key={cIdx} className="p-4 rounded-2xl border border-gray-200 bg-gray-50/50 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 flex-1 min-w-[180px]">
+                      <span className="text-xs font-bold text-gray-500 shrink-0">Color *:</span>
+                      <input value={variant.color} onChange={(e) => updateColorName(cIdx, e.target.value)} placeholder="e.g. Maroon" className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-sm font-bold" />
+                    </div>
+                    {variants.length > 1 && (
+                      <button type="button" onClick={() => removeColorVariant(cIdx)} className="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-600 hover:bg-red-100">
+                        Remove Color
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2.5">
+                    {(variant.images || []).map((img, iIdx) => {
+                      const isCover = form.image_url === img;
+                      return (
+                        <div key={iIdx} className={`relative w-20 h-20 rounded-xl overflow-hidden border-2 bg-white ${isCover ? 'border-[#036e26]' : 'border-gray-200'}`}>
+                          <img src={img} alt="" className="w-full h-full object-cover" />
+                          <button type="button" onClick={() => setVariants((prev) => prev.map((v, idx) => idx === cIdx ? { ...v, images: v.images.filter((_, j) => j !== iIdx) } : v))} className="absolute top-0.5 right-0.5 w-5 h-5 bg-red-600 text-white rounded-full flex items-center justify-center text-[10px]">✕</button>
+                          <button type="button" onClick={() => setField('image_url', img)} className={`absolute bottom-0 inset-x-0 py-0.5 text-[9px] font-extrabold text-center ${isCover ? 'bg-[#036e26] text-white' : 'bg-black/60 text-white'}`}>
+                            {isCover ? 'Display ★' : 'Set Display'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                    <label className="w-20 h-20 rounded-xl border-2 border-dashed border-emerald-300 bg-white hover:bg-emerald-50 flex flex-col items-center justify-center cursor-pointer text-[#036e26]">
+                      <input type="file" multiple accept="image/*" onChange={(e) => handleVariantImageUpload(cIdx, e)} className="hidden" />
+                      <Plus className="w-4 h-4" />
+                      <span className="text-[10px] font-bold">{uploadingKey === `color_${cIdx}` ? '...' : 'Add Photos'}</span>
+                    </label>
+                  </div>
+
+                  <div className="space-y-2 overflow-x-auto">
+                    {(sizeConfig.input_type === 'free' ? variant.sizes.slice(0, 1) : variant.sizes).map((sz, sIdx) => (
+                      <div key={sIdx} className="flex flex-wrap items-center gap-2 bg-white p-2.5 rounded-xl border border-gray-200 text-xs">
+                        {sizeConfig.input_type === 'free' ? (
+                          <span className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[#036e26] font-extrabold">Free Size</span>
+                        ) : (
+                          <input value={sz.size} onChange={(e) => updateSizeRow(cIdx, sIdx, { size: e.target.value })} placeholder="Size (S/M/L)" className="w-20 px-2.5 py-1.5 rounded-lg border border-gray-200 font-bold" />
+                        )}
+                        {sizeConfig.use_size && sizeConfig.input_type === 'manual' && sizeConfig.measurement_fields.map((mf) => (
+                          <input key={mf} value={sz.measurements?.[mf] || ''} onChange={(e) => updateSizeRow(cIdx, sIdx, { measurements: { ...(sz.measurements || {}), [mf]: e.target.value } })} placeholder={`${mf} (in)`} className="w-20 px-2 py-1.5 rounded-lg border border-gray-200" />
+                        ))}
+                        <div className="flex items-center gap-1 ml-auto">
+                          <span className="font-bold text-gray-500">Qty *:</span>
+                          <input type="number" min="0" value={sz.stock} onChange={(e) => updateSizeRow(cIdx, sIdx, { stock: e.target.value })} className="w-16 px-2 py-1.5 rounded-lg border border-gray-200 font-extrabold text-[#036e26]" />
+                          {sizeConfig.input_type !== 'free' && variant.sizes.length > 1 && (
+                            <button type="button" onClick={() => removeSizeRow(cIdx, sIdx)} className="p-1 text-red-500"><X className="w-3.5 h-3.5" /></button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {sizeConfig.input_type !== 'free' && (
+                    <button type="button" onClick={() => addSizeRow(cIdx)} className="inline-flex items-center gap-1 text-xs font-bold text-[#036e26] hover:underline">
+                      <Plus className="w-3.5 h-3.5" /> Add Another Size
+                    </button>
+                  )}
+                </div>
+              ))}
+              <button type="button" onClick={addColorVariant} className="w-full py-2.5 rounded-xl border-2 border-dashed border-emerald-300 text-[#036e26] text-xs font-extrabold hover:bg-emerald-50 transition">
+                + Add Another Color
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="space-y-6">
+            <h2 className="text-base font-extrabold text-gray-900">4. Courier Package Size &amp; Return Policy</h2>
+            <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-3">
+              <p className="text-xs font-extrabold text-gray-800 uppercase">Courier Package Size (Packed)</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Weight (kg) *</label>
+                  <input type="number" step="0.01" min="0" value={form.shipping_weight} onChange={(e) => setField('shipping_weight', e.target.value)} placeholder="0.5" className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Length (cm) *</label>
+                  <input type="number" step="0.1" min="0" value={form.length} onChange={(e) => setField('length', e.target.value)} placeholder="25" className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Width (cm) *</label>
+                  <input type="number" step="0.1" min="0" value={form.width} onChange={(e) => setField('width', e.target.value)} placeholder="20" className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">Height (cm) *</label>
+                  <input type="number" step="0.1" min="0" value={form.height} onChange={(e) => setField('height', e.target.value)} placeholder="5" className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm" />
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-extrabold text-[#036e26] uppercase">Return Policy &amp; Return Days *</p>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#036e26] text-white">
+                  {form.return_days === '' ? 'Select Return Days' : (Number(form.return_days) > 0 ? `${form.return_days} Days Return` : 'No Return (0 Days)')}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {RETURN_DAY_PRESETS.map((opt) => {
+                  const selected = form.return_days !== '' && Number(form.return_days) === opt.days;
+                  return (
+                    <button key={opt.days} type="button" onClick={() => { setField('return_days', opt.days); setField('return_policy', opt.days > 0 ? `${opt.days} Days Return` : 'No Return'); }}
+                      className={`p-3 rounded-xl border-2 text-left transition-all ${selected ? 'bg-[#036e26] text-white border-[#036e26] shadow-sm' : 'bg-white text-gray-800 border-gray-200 hover:border-emerald-300'}`}>
+                      <p className="text-xs font-extrabold">{opt.badge}</p>
+                      <p className={`text-[10px] mt-0.5 ${selected ? 'text-emerald-100' : 'text-gray-500'}`}>{opt.label}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {step === 5 && (
+          <div className="space-y-5">
+            <h2 className="text-base font-extrabold text-gray-900">5. Review &amp; Admin Controls</h2>
+            <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-2 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <p><strong>Product:</strong> {form.name || '—'}</p>
+                <p><strong>Gender:</strong> {form.gender}</p>
+                <p><strong>Wear Type:</strong> {form.wear_type || '—'}</p>
+                <p><strong>Category:</strong> {form.category || '—'}</p>
+                <p><strong>Price / MRP:</strong> ₹{priceNum} / ₹{mrpNum || priceNum}</p>
+                <p><strong>Total Stock:</strong> {totalVariantStock}</p>
+                <p><strong>Return Policy:</strong> {form.return_policy || '—'}</p>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-blue-50/50 border border-blue-200 space-y-3">
+              <p className="text-xs font-extrabold text-[#012980] uppercase flex items-center gap-1.5"><ShieldCheck className="w-4 h-4" /> Admin Controls</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Publish Status</label>
+                  <select value={form.status} onChange={(e) => setField('status', e.target.value)} className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white font-semibold">
+                    <option value="approved">Approved (Live)</option>
+                    <option value="pending">Pending Review</option>
+                    <option value="draft">Draft</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Assign Vendor (Optional)</label>
+                  <select value={form.vendor_id} onChange={(e) => setField('vendor_id', e.target.value)} className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white font-semibold">
+                    <option value="">Admin Store (Platform)</option>
+                    {vendors.map((v) => <option key={v.id} value={v.id}>{v.store_name || v.name} ({v.city || v.state || v.phone})</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-4 pt-1 text-xs font-bold text-gray-800">
+                <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={form.is_bestseller} onChange={(e) => setField('is_bestseller', e.target.checked)} /> Bestseller</label>
+                <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={form.is_trending} onChange={(e) => setField('is_trending', e.target.checked)} /> Trending</label>
+                <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={form.is_offer} onChange={(e) => setField('is_offer', e.target.checked)} /> Featured Offer</label>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Navigation */}
+      <div className="flex items-center justify-between gap-3">
+        <button type="button" onClick={() => setStep((s) => Math.max(1, s - 1))} disabled={step === 1} className="px-5 py-3 rounded-xl border border-gray-200 bg-white text-sm font-bold text-gray-700 disabled:opacity-40">
+          ← Back
+        </button>
+        {step < 5 ? (
+          <button type="button" onClick={handleNext} className="px-6 py-3 rounded-xl bg-[#036e26] hover:bg-[#025a1f] text-white text-sm font-extrabold flex items-center gap-2 shadow-sm">
+            Next <ChevronRight className="w-4 h-4" />
+          </button>
+        ) : (
+          <button type="button" onClick={() => handleSubmit(form.status)} disabled={saving} className="px-6 py-3 rounded-xl bg-[#012980] hover:bg-blue-900 text-white text-sm font-extrabold flex items-center gap-2 shadow-sm disabled:opacity-50">
+            <Send className="w-4 h-4" /> {saving ? 'Saving...' : (isEdit ? 'Update Product' : 'Publish Product')}
+          </button>
+        )}
       </div>
     </div>
   );

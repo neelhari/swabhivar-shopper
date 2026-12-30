@@ -34,10 +34,38 @@ router.get('/stats', async (req, res) => {
 // GET /api/admin/users
 router.get('/users', async (req, res) => {
   try {
-    const result = await pool.query(
-      'SELECT id, name, email, phone, role, is_verified, created_at FROM users ORDER BY created_at DESC'
-    );
-    res.json({ users: result.rows });
+    const result = await pool.query(`
+      SELECT u.id, u.name, u.email, u.phone, u.role, u.is_verified, u.created_at,
+             COALESCE(
+               (
+                 SELECT json_agg(sub)
+                 FROM (
+                   SELECT a.id, a.name, a.mobile, a.line1, a.city, a.state, a.pincode, a.is_default
+                   FROM addresses a
+                   WHERE a.user_id = u.id
+                   ORDER BY a.is_default DESC, a.id DESC
+                   LIMIT 3
+                 ) sub
+               ),
+               '[]'::json
+             ) AS addresses
+      FROM users u
+      ORDER BY u.created_at DESC
+    `);
+    const users = result.rows.map((u) => {
+      const addrs = Array.isArray(u.addresses) ? u.addresses : [];
+      const active = addrs[0] || null;
+      return {
+        ...u,
+        addresses: addrs,
+        active_address: active,
+        state: active?.state || '',
+        city: active?.city || '',
+        pincode: active?.pincode || '',
+        address: active ? [active.line1, active.city, active.state, active.pincode].filter(Boolean).join(', ') : '',
+      };
+    });
+    res.json({ users });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -491,7 +519,19 @@ router.post('/orders/:id/ship', async (req, res) => {
 // --- Products ---
 router.get('/products', async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM products ORDER BY created_at DESC');
+    const result = await pool.query(`
+      SELECT p.*,
+             v.store_name AS vendor_store_name,
+             v.name AS vendor_name,
+             v.phone AS vendor_phone,
+             v.email AS vendor_email,
+             v.pickup_city AS vendor_city,
+             v.pickup_state AS vendor_state,
+             v.address AS vendor_address
+      FROM products p
+      LEFT JOIN vendors v ON p.vendor_id = v.id
+      ORDER BY p.created_at DESC
+    `);
     res.json({ products: pricingService.formatProductsList(result.rows) });
   } catch (err) {
     res.status(500).json({ error: err.message });

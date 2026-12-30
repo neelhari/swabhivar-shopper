@@ -48,8 +48,9 @@ export function AdminCustomersPage() {
 
   const filtered = customers.filter(c => {
     const loc = locationFilter.trim().toLowerCase();
-    const locText = `${c.state || ""} ${c.district || ""} ${c.city || ""} ${c.town || ""} ${c.address || ""}`.toLowerCase();
-    if (loc && !locText.includes(loc)) return false;
+    const active = c.active_address || {};
+    const activeLocText = `${active.state || c.state || ""} ${active.city || c.city || ""} ${active.line1 || ""} ${active.pincode || c.pincode || ""}`.toLowerCase();
+    if (loc && !activeLocText.includes(loc)) return false;
     if (!search) return true;
     const term = search.toLowerCase();
     return (
@@ -84,18 +85,19 @@ export function AdminCustomersPage() {
         </div>
         <div className="relative">
           <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <input value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} placeholder="Filter by State, District, or Town..."
+          <input value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} placeholder="Search by Active Address State / City..."
             className="w-full pl-9 pr-4 py-3 rounded-xl bg-white border border-gray-100 text-gray-900 text-sm focus:outline-none focus:border-brand-navy/30 shadow-sm" />
         </div>
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[600px]">
+          <table className="w-full text-sm min-w-[680px]">
             <thead>
               <tr className="bg-white text-gray-900/60 text-xs uppercase tracking-wider border-b border-gray-100">
                 <th className="text-left py-4 px-4 sm:px-6 font-semibold">Name</th>
                 <th className="text-left py-4 px-4 sm:px-6 font-semibold">Contact</th>
+                <th className="text-left py-4 px-4 sm:px-6 font-semibold">Addresses (Up to 3)</th>
                 <th className="text-left py-4 px-4 sm:px-6 font-semibold">Role</th>
                 <th className="text-left py-4 px-4 sm:px-6 font-semibold">Joined</th>
                 <th className="text-right py-4 px-4 sm:px-6 font-semibold">WhatsApp</th>
@@ -133,6 +135,20 @@ export function AdminCustomersPage() {
                       <div className="flex items-center gap-1.5 text-xs text-gray-700">
                         <Phone className="w-3.5 h-3.5" /> {customer.phone}
                       </div>
+                    )}
+                  </td>
+                  <td className="py-4 px-4 sm:px-6 max-w-[240px]">
+                    {Array.isArray(customer.addresses) && customer.addresses.length > 0 ? (
+                      <div className="space-y-1 text-[11px]">
+                        {customer.addresses.slice(0, 3).map((addr, aIdx) => (
+                          <p key={addr.id || aIdx} className={`truncate ${aIdx === 0 ? 'font-bold text-gray-900' : 'text-gray-500'}`}>
+                            {aIdx === 0 ? '★ ' : `${aIdx + 1}. `}
+                            {[addr.line1, addr.city, addr.state, addr.pincode].filter(Boolean).join(', ')}
+                          </p>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-gray-400">No address saved</span>
                     )}
                   </td>
                   <td className="py-4 px-4 sm:px-6">

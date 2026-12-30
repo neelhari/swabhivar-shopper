@@ -6,10 +6,10 @@ import { toast } from "react-toastify";
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
 
 const STATUS_CONFIG = {
-  approved: { label: 'Live',    cls: 'bg-green-100 text-green-700', icon: CheckCircle },
-  pending:  { label: 'Pending', cls: 'bg-amber-100 text-amber-700', icon: Clock },
-  draft:    { label: 'Draft',   cls: 'bg-gray-100  text-gray-600',  icon: FileText },
-  rejected: { label: 'Rejected',cls: 'bg-red-100   text-red-600',   icon: XCircle },
+  approved: { label: 'Live', cls: 'bg-green-100 text-green-700', icon: CheckCircle },
+  pending: { label: 'Pending', cls: 'bg-amber-100 text-amber-700', icon: Clock },
+  draft: { label: 'Draft', cls: 'bg-gray-100  text-gray-600', icon: FileText },
+  rejected: { label: 'Rejected', cls: 'bg-red-100   text-red-600', icon: XCircle },
 };
 
 export function AdminProductsPage() {
@@ -132,14 +132,27 @@ export function AdminProductsPage() {
                         {p.subcategory && <p className="text-xs text-gray-400">{p.subcategory}</p>}
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 text-gray-500 text-xs">
-                      {p.vendor_id ? `Vendor #${p.vendor_id}` : 'Admin'}
+                    <td className="px-5 py-3.5 text-gray-600 text-xs">
+                      {p.vendor_id ? (
+                        <div className="space-y-0.5 max-w-[190px]">
+                          <p className="font-bold text-gray-900 truncate">{p.vendor_store_name || p.vendor_name || `Vendor #${p.vendor_id}`}</p>
+                          {p.vendor_name && p.vendor_store_name && <p className="text-[11px] text-gray-500 truncate">{p.vendor_name}</p>}
+                          {p.vendor_phone && <p className="text-[11px] text-gray-500">{p.vendor_phone}</p>}
+                          {(p.vendor_city || p.vendor_state || p.vendor_address) && (
+                            <p className="text-[10px] text-gray-400 truncate">
+                              {[p.vendor_city, p.vendor_state].filter(Boolean).join(', ') || p.vendor_address}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="font-semibold text-[#036e26]">Admin</span>
+                      )}
                     </td>
                     <td className="px-5 py-3.5 font-semibold text-[#036e26]">₹{p.price || 0}</td>
                     <td className="px-5 py-3.5 text-gray-600">
                       {(() => {
                         let parsed = [];
-                        try { parsed = typeof p.sizes === 'string' ? JSON.parse(p.sizes) : (Array.isArray(p.sizes) ? p.sizes : []); } catch {}
+                        try { parsed = typeof p.sizes === 'string' ? JSON.parse(p.sizes) : (Array.isArray(p.sizes) ? p.sizes : []); } catch { }
                         const breakdown = [];
                         parsed.forEach((v) => {
                           if (Array.isArray(v?.sizes)) {

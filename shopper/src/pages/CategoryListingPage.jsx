@@ -567,18 +567,17 @@ export function CategoryListingPage() {
           })}
         </div>
 
-        {/* Dedicated Gender Filters: Categories -> Sub-categories -> Budget (only when Men or Women is selected, or inside a specific category) */}
+        {/* Dedicated Gender Filters: Categories -> Sub-categories -> Collections/Types */}
         {(genderQuery || categoryId !== 'all') && (() => {
-          const isMen = genderQuery.toLowerCase() === 'men';
+          const effectiveGender = genderQuery || (currentCat?.gender && currentCat.gender !== 'Any' ? currentCat.gender : '');
+          const isMen = effectiveGender.toLowerCase() === 'men';
           const menProductsAll = products.filter(p => String(p.gender || '').toLowerCase() === 'men');
           const menCatNames = new Set(menProductsAll.map(p => String(p.category || '').toLowerCase()).filter(Boolean));
-          const realMenCats = categories.filter(c => menCatNames.has(String(c.name || '').toLowerCase()));
+          const realMenCats = categories.filter(c => String(c.gender || '').toLowerCase() === 'men' || menCatNames.has(String(c.name || '').toLowerCase()));
 
           const womenProductsAll = products.filter(p => ['women', 'any', ''].includes(String(p.gender || '').toLowerCase()));
           const womenCatNames = new Set(womenProductsAll.map(p => String(p.category || '').toLowerCase()).filter(Boolean));
-          const realWomenCats = womenCatNames.size > 0
-            ? categories.filter(c => womenCatNames.has(String(c.name || '').toLowerCase()))
-            : categories;
+          const realWomenCats = categories.filter(c => String(c.gender || '').toLowerCase() === 'women' || (!c.gender && womenCatNames.has(String(c.name || '').toLowerCase())));
 
           const sampleMenCats = [
             { id: 'men-shirts', name: 'Shirts', search: 'Shirt', image_url: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=300&q=80' },
@@ -588,8 +587,8 @@ export function CategoryListingPage() {
             { id: 'men-jeans', name: 'Jeans', search: 'Jeans', image_url: 'https://images.unsplash.com/photo-1542272604-787c3835535d?w=300&q=80' },
           ];
 
-          const visibleCats = isMen ? (realMenCats.length > 0 ? realMenCats : sampleMenCats) : realWomenCats;
-          const genderProductsPool = isMen ? menProductsAll : womenProductsAll;
+          const visibleCats = isMen ? (realMenCats.length > 0 ? realMenCats : sampleMenCats) : (realWomenCats.length > 0 ? realWomenCats : categories);
+          const genderProductsPool = isMen ? menProductsAll : (effectiveGender ? womenProductsAll : products);
           const subCategoriesList = Array.from(
             new Set(
               genderProductsPool
@@ -680,7 +679,7 @@ export function CategoryListingPage() {
 
               {/* 3. Gender-Dependent Collection & Type Filters */}
               {(() => {
-                const genderCats = categories.filter(c => !genderQuery || !c.gender || String(c.gender).toLowerCase() === genderQuery.toLowerCase());
+                const genderCats = categories.filter(c => !effectiveGender || !c.gender || String(c.gender).toLowerCase() === effectiveGender.toLowerCase());
                 const parseList = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return []; } })() : []);
                 const collectionsList = Array.from(new Set([
                   ...genderCats.flatMap(c => parseList(c.collections)),
@@ -701,7 +700,7 @@ export function CategoryListingPage() {
                     {collectionsList.length > 0 && (
                       <div className="bg-white border border-gray-100 rounded-2xl px-3.5 py-3 shadow-xs">
                         <p className="text-[11px] font-extrabold text-gray-500 uppercase tracking-wider mb-2">
-                          {genderQuery ? `${genderQuery}'s Collections` : 'Collections'}
+                          {effectiveGender ? `${effectiveGender}'s Collections` : 'Collections'}
                         </p>
                         <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-0.5">
                           {collectionsList.map(col => {
@@ -755,7 +754,7 @@ export function CategoryListingPage() {
             <AdBanner
               imageUrl={banners[0].image_url}
               altText={banners[0].title || "Category Special Ad"}
-              link={banners[0].link_url || "/category/all"}
+              link={banners[0].link_url || ""}
             />
           </div>
         )}

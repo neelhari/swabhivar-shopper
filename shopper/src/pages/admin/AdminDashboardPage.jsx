@@ -73,6 +73,7 @@ export function AdminDashboardPage() {
                 <thead>
                   <tr className="text-gray-500 text-[10px] sm:text-xs uppercase tracking-wider border-b border-brand-navy/5">
                     <th className="text-left py-3 pr-2 sm:pr-4">Order</th>
+                    <th className="text-left py-3 pr-2 sm:pr-4">Date</th>
                     <th className="text-left py-3 pr-2 sm:pr-4">Customer</th>
                     <th className="text-left py-3 pr-2 sm:pr-4">Total</th>
                     <th className="text-left py-3 pr-2 sm:pr-4">Status</th>
@@ -83,6 +84,9 @@ export function AdminDashboardPage() {
                   {orders.slice(0, 8).map((order) => (
                     <tr key={order.id} className="hover:bg-white/30 transition-colors">
                       <td className="py-3 pr-2 sm:pr-4 font-semibold text-gray-900 text-xs sm:text-sm">#{order.id}</td>
+                      <td className="py-3 pr-2 sm:pr-4 text-gray-500 text-xs whitespace-nowrap">
+                        {order.created_at ? new Date(order.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                      </td>
                       <td className="py-3 pr-2 sm:pr-4 text-gray-700 text-xs sm:text-sm truncate max-w-[100px] sm:max-w-none">{order.address?.name || "—"}</td>
                       <td className="py-3 pr-2 sm:pr-4 font-bold text-[#D4AF37] text-xs sm:text-sm">₹{order.total}</td>
                       <td className="py-3 pr-2 sm:pr-4">

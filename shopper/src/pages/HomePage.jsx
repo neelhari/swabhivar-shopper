@@ -97,7 +97,7 @@ export function HomePage() {
         const all = res.data?.banners || [];
         setBanners(all.filter(b => !b.type || b.type === 'homepage_hero'));
         setOfferBanners(all.filter(b => b.type === 'offer_banner'));
-        const collections = all.filter(b => b.type === 'collection_banner');
+        const collections = all.filter(b => b.type === 'collection_banner' || b.type === 'collection_men' || b.type === 'collection_women');
         if (collections.length > 0) {
           setCollectionBanners(collections);
         }
@@ -308,7 +308,7 @@ export function HomePage() {
         {banners.length > 0 ? (
           <div ref={carouselRef} className="flex gap-4 overflow-x-auto snap-x snap-mandatory hide-scrollbar scroll-smooth">
             {banners.map((banner) => {
-              const target = banner.link_url || '/category/all';
+              const target = (banner.link_url || '').trim();
               const isExternal = /^https?:\/\//i.test(target);
               const content = (
                 <img
@@ -318,6 +318,9 @@ export function HomePage() {
                 />
               );
               const cardClass = "relative block w-full shrink-0 snap-center rounded-2xl md:rounded-3xl overflow-hidden bg-gray-50 aspect-[2.1/1] sm:aspect-[2.8/1] md:aspect-[3.6/1] group border border-gray-100 shadow-sm";
+              if (!target) {
+                return <div key={banner.id} className={cardClass}>{content}</div>;
+              }
               return isExternal ? (
                 <a key={banner.id} href={target} target="_blank" rel="noopener noreferrer" className={cardClass}>
                   {content}
@@ -587,6 +590,8 @@ export function HomePage() {
 
             {(() => {
               const genderFilteredBanners = collectionBanners.filter(col => {
+                if (col.type === 'collection_men') return selectedGender === 'Men';
+                if (col.type === 'collection_women') return selectedGender === 'Women';
                 const g = String(col.gender || '').toLowerCase();
                 return !g || g === 'all' || g === selectedGender.toLowerCase();
               });
@@ -609,19 +614,32 @@ export function HomePage() {
               return (
                 <div className="grid grid-cols-2 gap-4">
                   {colsToShow.map((col, idx) => {
-                    const targetUrl = col.link_url || `/collection/${encodeURIComponent(col.title || 'Featured')}?gender=${selectedGender}`;
-                    return (
-                      <Link key={col.id || idx} to={targetUrl} className="relative group overflow-hidden rounded-[2rem] aspect-[3/4] bg-gray-100 block">
-                        <img src={col.image_url} alt={col.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4 md:p-6">
-                          <h4 className="text-white font-serif font-bold text-lg md:text-xl leading-tight">{col.title}</h4>
-                          <div className="mt-3 inline-flex">
-                            <span className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-brand-navy text-white text-[11px] font-black uppercase tracking-wider rounded-full shadow-lg group-hover:bg-blue-600 transition-all">
-                              Shop now <span className="group-hover:translate-x-1 transition-transform text-sm leading-none">→</span>
-                            </span>
+                    const targetUrl = (col.link_url || '').trim();
+                    const inner = (
+                      <>
+                        <img src={col.image_url} alt={col.title || 'Collection'} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                        {(col.title || targetUrl) && (
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4 md:p-6">
+                            {col.title && <h4 className="text-white font-serif font-bold text-lg md:text-xl leading-tight">{col.title}</h4>}
+                            {targetUrl && (
+                              <div className="mt-3 inline-flex">
+                                <span className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-brand-navy text-white text-[11px] font-black uppercase tracking-wider rounded-full shadow-lg group-hover:bg-blue-600 transition-all">
+                                  Shop now <span className="group-hover:translate-x-1 transition-transform text-sm leading-none">→</span>
+                                </span>
+                              </div>
+                            )}
                           </div>
-                        </div>
+                        )}
+                      </>
+                    );
+                    return targetUrl ? (
+                      <Link key={col.id || idx} to={targetUrl} className="relative group overflow-hidden rounded-[2rem] aspect-[3/4] bg-gray-100 block">
+                        {inner}
                       </Link>
+                    ) : (
+                      <div key={col.id || idx} className="relative group overflow-hidden rounded-[2rem] aspect-[3/4] bg-gray-100">
+                        {inner}
+                      </div>
                     );
                   })}
                 </div>

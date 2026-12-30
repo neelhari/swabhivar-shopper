@@ -5,29 +5,18 @@ import { toast } from "react-toastify";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
 
-const WEAR_TYPE_OPTIONS = [
-  "Top Outer Wear",
-  "Ethnic Wear",
-  "Bottom Wear",
-  "Full Body / Dress",
-  "Footwear",
-  "Accessories",
-];
-
 const DEFAULT_MEASUREMENT_FIELDS = ["Bust", "Waist", "Hip", "Length", "Shoulder"];
 
 const EMPTY_FORM = {
   name: "",
   gender: "Women",
-  wear_type: "Top Outer Wear",
+  wear_type: "",
   image_url: "",
   customer_size_chart_url: "",
   vendor_size_chart_url: "",
   subcategories: [],
   types: [],
   collections: [],
-  models: [],
-  custom_fields: [],
   size_config: {
     use_size: true,
     input_type: "manual", // 'manual' | 'free'
@@ -107,15 +96,13 @@ export function AdminCategoriesPage() {
     setFormData({
       name: cat.name || "",
       gender: cat.gender === "Men" ? "Men" : "Women",
-      wear_type: cat.wear_type || "Top Outer Wear",
+      wear_type: cat.wear_type || "",
       image_url: cat.image_url || "",
       customer_size_chart_url: cat.customer_size_chart_url || "",
       vendor_size_chart_url: cat.vendor_size_chart_url || "",
       subcategories: parseArr(cat.subcategories),
       types: parseArr(cat.types).length > 0 ? parseArr(cat.types) : parseArr(cat.models),
       collections: parseArr(cat.collections),
-      models: parseArr(cat.models),
-      custom_fields: parseArr(cat.custom_fields),
       size_config: {
         use_size: rawSizeCfg.use_size !== undefined ? Boolean(rawSizeCfg.use_size) : true,
         input_type: rawSizeCfg.input_type || "manual",
@@ -370,29 +357,14 @@ export function AdminCategoriesPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-xs font-bold text-gray-700 block mb-1">Wear Type *</label>
-                      <select
-                        value={WEAR_TYPE_OPTIONS.includes(formData.wear_type) ? formData.wear_type : "__other__"}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          setFormData((p) => ({ ...p, wear_type: v === "__other__" ? "" : v }));
-                        }}
-                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-gray-200 text-sm font-semibold"
-                      >
-                        {WEAR_TYPE_OPTIONS.map((w) => (
-                          <option key={w} value={w}>{w}</option>
-                        ))}
-                        <option value="__other__">Other (Type your own)</option>
-                      </select>
-                      {!WEAR_TYPE_OPTIONS.includes(formData.wear_type) && (
-                        <input
-                          type="text"
-                          value={formData.wear_type}
-                          onChange={(e) => setFormData((p) => ({ ...p, wear_type: e.target.value }))}
-                          placeholder="Type your wear type (e.g. Winter Wear, Sleepwear)"
-                          className="mt-2 w-full px-3 py-2 rounded-xl bg-white border border-purple-300 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/30"
-                        />
-                      )}
+                      <label className="text-xs font-bold text-gray-700 block mb-1">Wear Type * (Create &amp; Assign Manually)</label>
+                      <input
+                        type="text"
+                        value={formData.wear_type}
+                        onChange={(e) => setFormData((p) => ({ ...p, wear_type: e.target.value }))}
+                        placeholder="e.g. Top Outer Wear, Ethnic Wear, Winter Wear"
+                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-gray-200 text-sm font-semibold focus:outline-none focus:border-[#6d28d9]"
+                      />
                     </div>
                     <div>
                       <label className="text-xs font-bold text-gray-700 block mb-1">Category Name *</label>

@@ -39,6 +39,14 @@ export function VendorSignupPage() {
 
   const [storeImage, setStoreImage] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [approvedAreas, setApprovedAreas] = useState([]);
+
+  useEffect(() => {
+    fetch(`${BACKEND_URL}/general/areas`)
+      .then((r) => r.json())
+      .then((d) => { if (Array.isArray(d.areas)) setApprovedAreas(d.areas); })
+      .catch(() => {});
+  }, []);
   const [formData, setFormData] = useState({
     firstName: '', lastName: '', email: '', phone: '',
     password: '', storeName: '', storeAddress: '', otp: '', referralCode: '',
@@ -314,6 +322,20 @@ export function VendorSignupPage() {
       const cleanPincode = formData.pickupPincode.trim();
       if (!/^\d{6}$/.test(cleanPincode)) {
         return setError('Please enter a valid 6-digit Indian postal code (PIN code).');
+      }
+
+      if (approvedAreas.length > 0) {
+        const stLower = formData.pickupState.trim().toLowerCase();
+        const cityLower = formData.pickupCity.trim().toLowerCase();
+        const matchedArea = approvedAreas.some(
+          (a) =>
+            String(a.state || '').trim().toLowerCase() === stLower &&
+            (String(a.town || '').trim().toLowerCase() === cityLower ||
+              String(a.district || '').trim().toLowerCase() === cityLower)
+        );
+        if (!matchedArea) {
+          return setError('We are not available in your area yet. We will be there soon!');
+        }
       }
 
       return setStep(3);

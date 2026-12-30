@@ -28,7 +28,19 @@ const PLACEMENT_CONFIG = {
     label: "Beautiful Collections",
     badge: "bg-purple-50 text-purple-700 border-purple-200",
     aspect: "aspect-[3/4]",
-    hint: "Recommended: 600x800 or 3:4 portrait card. Displays in the 2x2 Collections grid on Home."
+    hint: "Recommended: 600x800 or 3:4 portrait card. Displays in the Collections grid on Home (select Men or Women below)."
+  },
+  collection_men: {
+    label: "Men's Collection Banner",
+    badge: "bg-sky-50 text-sky-700 border-sky-200",
+    aspect: "aspect-[3/4]",
+    hint: "Recommended: 600x800 or 3:4 portrait card. Displays specifically in Men's Collections on Home."
+  },
+  collection_women: {
+    label: "Women's Collection Banner",
+    badge: "bg-pink-50 text-pink-700 border-pink-200",
+    aspect: "aspect-[3/4]",
+    hint: "Recommended: 600x800 or 3:4 portrait card. Displays specifically in Women's Collections on Home."
   },
   vendor_app_banner: {
     label: "Vendor App Top Banner",
@@ -43,7 +55,9 @@ const TABS = [
   { value: "homepage_hero", label: "Homepage Top Slider" },
   { value: "offer_banner", label: "Homepage Offers Strip" },
   { value: "category_banner", label: "Shop / Category Page" },
-  { value: "collection_banner", label: "Beautiful Collections" },
+  { value: "collection_women", label: "Women's Collections" },
+  { value: "collection_men", label: "Men's Collections" },
+  { value: "collection_banner", label: "All Collections" },
   { value: "vendor_app_banner", label: "Vendor App Banner" }
 ];
 
@@ -238,16 +252,14 @@ export function AdminBannersPage() {
             <button
               key={tab.value}
               onClick={() => setActiveTab(tab.value)}
-              className={`px-4 py-2.5 rounded-xl text-xs md:text-sm font-semibold transition-all whitespace-nowrap flex items-center gap-2 ${
-                activeTab === tab.value
-                  ? "bg-[#012980] text-white shadow-sm"
-                  : "bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900 border border-gray-200"
-              }`}
+              className={`px-4 py-2.5 rounded-xl text-xs md:text-sm font-semibold transition-all whitespace-nowrap flex items-center gap-2 ${activeTab === tab.value
+                ? "bg-[#012980] text-white shadow-sm"
+                : "bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900 border border-gray-200"
+                }`}
             >
               <span>{tab.label}</span>
-              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                activeTab === tab.value ? "bg-white/20 text-white" : "bg-gray-100 text-gray-600"
-              }`}>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${activeTab === tab.value ? "bg-white/20 text-white" : "bg-gray-100 text-gray-600"
+                }`}>
                 {count}
               </span>
             </button>
@@ -393,7 +405,9 @@ export function AdminBannersPage() {
                   <option value="homepage_hero">Homepage Top Slider (Main carousel on Home)</option>
                   <option value="offer_banner">Homepage Offers Strip (Below location bar, above Hero)</option>
                   <option value="category_banner">Shop / Category Page Banner (Above product catalogue)</option>
-                  <option value="collection_banner">Beautiful Collections (Wedding, Festival, Office, Casual cards)</option>
+                  <option value="collection_women">Women&apos;s Collection Banner</option>
+                  <option value="collection_men">Men&apos;s Collection Banner</option>
+                  <option value="collection_banner">All Collections (Use Target Gender below)</option>
                   <option value="vendor_app_banner">Vendor App Top Banner (Displays on Vendor Dashboard)</option>
                 </select>
                 <p className="text-[11px] text-gray-500 mt-1.5">
@@ -412,11 +426,10 @@ export function AdminBannersPage() {
                       key={g}
                       type="button"
                       onClick={() => setFormData(prev => ({ ...prev, gender: g }))}
-                      className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${
-                        (formData.gender || "All") === g
-                          ? "bg-[#012980] text-white border-[#012980]"
-                          : "bg-gray-50 text-gray-700 border-gray-200 hover:border-[#012980]/40"
-                      }`}
+                      className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${(formData.gender || "All") === g
+                        ? "bg-[#012980] text-white border-[#012980]"
+                        : "bg-gray-50 text-gray-700 border-gray-200 hover:border-[#012980]/40"
+                        }`}
                     >
                       {g === "All" ? "All Genders" : g}
                     </button>
@@ -424,14 +437,14 @@ export function AdminBannersPage() {
                 </div>
               </div>
 
-              {/* Title */}
+              {/* Banner Title (Optional) */}
               <div>
                 <label className="text-xs font-bold text-gray-800 uppercase tracking-wide mb-1.5 block">
-                  Banner Title / Heading
+                  Banner Label (Optional)
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Festive Silk Sarees, Wedding Collection"
+                  placeholder="Optional internal label"
                   value={formData.title}
                   onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-gray-900 text-sm focus:outline-none focus:border-brand-navy focus:bg-white transition-all"

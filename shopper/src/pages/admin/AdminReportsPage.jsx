@@ -25,13 +25,13 @@ export function AdminReportsPage() {
       fetch(`${BACKEND_URL}/admin/orders`, { headers }).then(r => r.json()).catch(() => ({})),
       fetch(`${BACKEND_URL}/returns/admin/list`, { headers }).then(r => r.json()).catch(() => ({})),
       fetch(`${BACKEND_URL}/admin/vendors`, { headers }).then(r => r.json()).catch(() => ({})),
-      fetch(`${BACKEND_URL}/admin/customers`, { headers }).then(r => r.json()).catch(() => ({})),
+      fetch(`${BACKEND_URL}/admin/users`, { headers }).then(r => r.json()).catch(() => ({})),
     ])
       .then(([ordData, retData, venData, custData]) => {
         setOrders(ordData?.orders || []);
         setReturns(retData?.returns || []);
         setVendors(venData?.vendors || []);
-        setCustomers(custData?.customers || []);
+        setCustomers(custData?.users || custData?.customers || []);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -327,7 +327,13 @@ export function AdminReportsPage() {
                   const rate = vOrders.length > 0 ? Math.round((vDelivered / vOrders.length) * 100) : 100;
                   return (
                     <tr key={v.id} className="hover:bg-gray-50/70">
-                      <td className="py-3 px-4 font-bold text-gray-900">{v.business_name || v.store_name || v.name}</td>
+                      <td className="py-3 px-4">
+                        <p className="font-bold text-gray-900">{v.business_name || v.store_name || v.name}</p>
+                        <p className="text-[11px] text-gray-500">{v.name} • {v.phone || v.email}</p>
+                        {(v.pickup_city || v.pickup_state || v.address) && (
+                          <p className="text-[10px] text-gray-400">{[v.pickup_city, v.pickup_state].filter(Boolean).join(', ') || v.address}</p>
+                        )}
+                      </td>
                       <td className="py-3 px-4 font-semibold">{vOrders.length}</td>
                       <td className="py-3 px-4 text-emerald-700 font-bold">{rate}%</td>
                       <td className="py-3 px-4 text-amber-700 font-semibold">{vReturns}</td>
@@ -366,7 +372,13 @@ export function AdminReportsPage() {
                   const spent = cOrders.reduce((s, o) => s + parseFloat(o.total || 0), 0);
                   return (
                     <tr key={c.id} className="hover:bg-gray-50/70">
-                      <td className="py-3 px-4 font-bold text-gray-900">{c.name || c.email}</td>
+                      <td className="py-3 px-4">
+                        <p className="font-bold text-gray-900">{c.name || c.email}</p>
+                        <p className="text-[11px] text-gray-500">{c.email}{c.phone ? ` • ${c.phone}` : ''}</p>
+                        {(c.city || c.state || c.address) && (
+                          <p className="text-[10px] text-gray-400">{[c.city, c.state].filter(Boolean).join(', ') || c.address}</p>
+                        )}
+                      </td>
                       <td className="py-3 px-4 font-semibold">{cOrders.length}</td>
                       <td className="py-3 px-4 text-amber-700 font-semibold">{cReturns}</td>
                       <td className="py-3 px-4 font-extrabold text-[#012980]">₹{spent.toLocaleString("en-IN")}</td>

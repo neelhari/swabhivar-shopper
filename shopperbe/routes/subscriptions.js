@@ -179,4 +179,72 @@ router.get('/admin/vendors', authMiddleware, adminOnly, async (req, res) => {
   }
 });
 
+// PUBLIC — GET /api/subscriptions/settings (Simple Free Plan + Commission settings)
+async function ensureSettingsTable() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS platform_subscription_settings (
+      id INT PRIMARY KEY DEFAULT 1,
+      free_plan_active BOOLEAN DEFAULT TRUE,
+      free_registration BOOLEAN DEFAULT TRUE,
+      unlimited_products BOOLEAN DEFAULT TRUE,
+      default_commission_percent NUMERIC(5,2) DEFAULT 5.00,
+      updated_at TIMESTAMP DEFAULT NOW()
+    )
+  `);
+  await pool.query(`
+    INSERT INTO platform_subscription_settings (id, free_plan_active, free_registration, unlimited_products, default_commission_percent)
+    VALUES (1, TRUE, TRUE, TRUE, 5.00)
+    ON CONFLICT (id) DO NOTHING
+  `);
+}
+
+router.get('/settings', async (req, res) => {
+  try {
+    await ensureSettingsTable();
+    const result = await pool.query('SELECT * FROM platform_subscription_settings WHERE id = 1');
+    res.json({ settings: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/admin/settings', authMiddleware, adminOnly, async (req, res) => {
+  try {
+    await ensureSettingsTable();
+    const { free_plan_active, free_registration, unlimited_products, default_commission_percent } = req.body || {};
+    const result = await pool.query(
+      `UPDATE platform_subscription_settings
+       SET free_plan_active = COALESCE($1, free_plan_active),
+           free_registration = COALESCE($2, free_registration),
+           unlimited_products = COALESCE($3, unlimited_products),
+           default_commission_percent = COALESCE($4, default_commission_percent),
+           updated_at = NOW()
+       WHERE id = 1
+       RETURNING *`,
+      [free_plan_active, free_registration, unlimited_products, default_commission_percent]
+    );
+    res.json({ settings: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/admin/vendor-commission/:vendorId', authMiddleware, adminOnly, async (req, res) => {
+  try {
+    const pct = Number(req.body?.commission_percent);
+    if (isNaN(pct) || pct < 0 || pct > 100) {
+      return res.status(400).json({ error: 'Valid commission percentage (0-100) is required' });
+    }
+    await pool.query('ALTER TABLE vendors ADD COLUMN IF NOT EXISTS commission_percent NUMERIC(5,2) DEFAULT 5.00').catch(() => {});
+    const result = await pool.query(
+      'UPDATE vendors SET commission_percent = $1 WHERE id = $2 RETURNING id, name, store_name, email, commission_percent',
+      [pct, req.params.vendorId]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'Vendor not found' });
+    res.json({ vendor: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

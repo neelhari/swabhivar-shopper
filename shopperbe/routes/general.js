@@ -1120,4 +1120,23 @@ router.get('/sitemap.xml', async (req, res) => {
   }
 });
 
+// GET /api/general/areas (Public list of Admin-approved serviceable areas)
+router.get('/areas', async (req, res) => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS serviceable_areas (
+        id SERIAL PRIMARY KEY,
+        state VARCHAR(120) NOT NULL,
+        district VARCHAR(120) NOT NULL,
+        town VARCHAR(160) NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+    const result = await pool.query('SELECT * FROM serviceable_areas ORDER BY state, district, town');
+    res.json({ areas: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;
