@@ -324,10 +324,10 @@ export function AdminVendorWalletsPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
             <Wallet className="w-7 h-7 text-[#022A21]" />
-            <span>Commission & Vendor Wallet Management</span>
+            <span>Vendor Sale Payouts</span>
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Enterprise financial monitoring, subscription commission audit, and secure manual payout settlement.
+            Pay vendor payout requests (raised after delivery &amp; return period) and monitor store sales.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -424,7 +424,7 @@ export function AdminVendorWalletsPage() {
           className={`pb-3 transition-colors relative flex items-center gap-2 ${activeTab === 'requests' ? 'text-[#fe6603] border-b-2 border-[#fe6603]' : 'text-slate-500 hover:text-slate-800'}`}
         >
           <Send className="w-4 h-4" />
-          <span>Vendor Payout Requests (Admin Bucket)</span>
+          <span>Pending Payout Requests</span>
           <span className="text-xs bg-orange-100 text-[#fe6603] px-2 py-0.5 rounded-full font-extrabold">
             {payoutRequests.filter(r => r.status === 'pending').length}
           </span>
@@ -434,7 +434,7 @@ export function AdminVendorWalletsPage() {
           className={`pb-3 transition-colors relative flex items-center gap-2 ${activeTab === 'vendors' ? 'text-[#fe6603] border-b-2 border-[#fe6603]' : 'text-slate-500 hover:text-slate-800'}`}
         >
           <Building2 className="w-4 h-4" />
-          <span>Vendor Financial Overview</span>
+          <span>Store Sales Summary (View Only)</span>
           <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-medium">{vendors.length}</span>
         </button>
         <button
@@ -442,7 +442,7 @@ export function AdminVendorWalletsPage() {
           className={`pb-3 transition-colors relative flex items-center gap-2 ${activeTab === 'ledger' ? 'text-[#fe6603] border-b-2 border-[#fe6603]' : 'text-slate-500 hover:text-slate-800'}`}
         >
           <FileText className="w-4 h-4" />
-          <span>Platform Transaction Ledger &amp; Reports</span>
+          <span>Completed Payout History</span>
           <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-medium">{payouts.length}</span>
         </button>
       </div>
@@ -748,26 +748,16 @@ export function AdminVendorWalletsPage() {
                             )}
                           </td>
 
-                          {/* Actions */}
+                          {/* Actions (View Only — payouts happen strictly via Pending Payout Requests) */}
                           <td className="px-4 py-3.5 text-center">
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                onClick={() => openPayoutDrawer(vendor)}
-                                disabled={balance <= 0}
-                                title={balance <= 0 ? 'No available balance to pay' : 'Process manual bank transfer payout'}
-                                className="inline-flex items-center gap-1 bg-[#fe6603] text-white px-3 py-1.5 rounded-lg font-bold text-xs hover:bg-[#e55c00] transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
-                              >
-                                <Send className="w-3 h-3" />
-                                <span>Pay</span>
-                              </button>
-                              <button
-                                onClick={() => openDetailsDrawer(vendor)}
-                                title="View vendor financial profile and transaction history"
-                                className="p-1.5 text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
+                            <button
+                              onClick={() => openDetailsDrawer(vendor)}
+                              title="View store sales summary and transaction history"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-bold transition-colors"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>View</span>
+                            </button>
                           </td>
                         </tr>
                       );
