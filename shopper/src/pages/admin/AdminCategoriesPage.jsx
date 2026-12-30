@@ -372,14 +372,27 @@ export function AdminCategoriesPage() {
                     <div>
                       <label className="text-xs font-bold text-gray-700 block mb-1">Wear Type *</label>
                       <select
-                        value={formData.wear_type}
-                        onChange={(e) => setFormData((p) => ({ ...p, wear_type: e.target.value }))}
+                        value={WEAR_TYPE_OPTIONS.includes(formData.wear_type) ? formData.wear_type : "__other__"}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setFormData((p) => ({ ...p, wear_type: v === "__other__" ? "" : v }));
+                        }}
                         className="w-full px-3 py-2.5 rounded-xl bg-white border border-gray-200 text-sm font-semibold"
                       >
                         {WEAR_TYPE_OPTIONS.map((w) => (
                           <option key={w} value={w}>{w}</option>
                         ))}
+                        <option value="__other__">Other (Type your own)</option>
                       </select>
+                      {!WEAR_TYPE_OPTIONS.includes(formData.wear_type) && (
+                        <input
+                          type="text"
+                          value={formData.wear_type}
+                          onChange={(e) => setFormData((p) => ({ ...p, wear_type: e.target.value }))}
+                          placeholder="Type your wear type (e.g. Winter Wear, Sleepwear)"
+                          className="mt-2 w-full px-3 py-2 rounded-xl bg-white border border-purple-300 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/30"
+                        />
+                      )}
                     </div>
                     <div>
                       <label className="text-xs font-bold text-gray-700 block mb-1">Category Name *</label>

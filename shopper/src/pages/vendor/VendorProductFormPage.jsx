@@ -185,6 +185,11 @@ export function VendorProductFormPage() {
     return byGender.length > 0 ? byGender : categories;
   }, [categories, form.gender]);
 
+  const wearTypeOptions = useMemo(() => {
+    const fromCats = categories.map((c) => String(c.wear_type || '').trim()).filter(Boolean);
+    return Array.from(new Set([...WEAR_TYPE_OPTIONS, ...fromCats]));
+  }, [categories]);
+
   const subcategoryOptions = useMemo(() => parseArr(selectedCategoryObj?.subcategories).map((s) => (typeof s === 'string' ? s : s?.name)).filter(Boolean), [selectedCategoryObj]);
   const typeOptions = useMemo(() => {
     const t = parseArr(selectedCategoryObj?.types);
@@ -523,14 +528,27 @@ export function VendorProductFormPage() {
               <div>
                 <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Wear Type *</label>
                 <select
-                  value={form.wear_type}
-                  onChange={(e) => setField('wear_type', e.target.value)}
+                  value={wearTypeOptions.includes(form.wear_type) ? form.wear_type : '__other__'}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setField('wear_type', v === '__other__' ? '' : v);
+                  }}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold"
                 >
-                  {WEAR_TYPE_OPTIONS.map((w) => (
+                  {wearTypeOptions.map((w) => (
                     <option key={w} value={w}>{w}</option>
                   ))}
+                  <option value="__other__">Other (Type your own)</option>
                 </select>
+                {!wearTypeOptions.includes(form.wear_type) && (
+                  <input
+                    type="text"
+                    value={form.wear_type}
+                    onChange={(e) => setField('wear_type', e.target.value)}
+                    placeholder="Type your wear type (e.g. Winter Wear, Sleepwear)"
+                    className="mt-2 w-full px-3.5 py-2 rounded-xl border border-purple-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/30"
+                  />
+                )}
               </div>
 
               <div>
