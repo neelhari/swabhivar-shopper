@@ -43,6 +43,26 @@ export function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState('razorpay');
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [shippingError, setShippingError] = useState('');
+  const [eligibleOffers, setEligibleOffers] = useState([]);
+
+  useEffect(() => {
+    api.get('/offers/active')
+      .then(res => {
+        const list = res.data?.offers || [];
+        const day = new Date().getDay();
+        const isWeekend = day === 0 || day === 6;
+        const matched = list.filter(o => {
+          const key = String(o.offer_rule_key || '').toLowerCase();
+          const name = String(o.name || '').toLowerCase();
+          if (key === 'weekend' || name.includes('saturday') || name.includes('weekend')) return isWeekend;
+          if (key === 'festival' || name.includes('festival')) return true;
+          if (key === 'first_checkout' || name.includes('first checkout') || key === 'third_checkout' || name.includes('third checkout')) return true;
+          return o.offer_type === 'offer';
+        });
+        setEligibleOffers(matched);
+      })
+      .catch(() => {});
+  }, []);
   
   const overlayRef = useRef(null);
   const iconRef = useRef(null);
@@ -520,12 +540,29 @@ export function CheckoutPage() {
                 </div>
               )}
               <div className="flex justify-between text-gray-600">
+                <span>Platform Fee</span>
+                <span className="font-bold text-emerald-600">₹0</span>
+              </div>
+              <div className="flex justify-between text-gray-600">
                 <div>
                   <span>Payment Gateway Fee ({platformFeePercent}%)</span>
                   <p className="text-[11px] text-gray-400">Transaction &amp; payment processing charge</p>
                 </div>
                 <span className="font-semibold text-gray-900">₹{currentPlatformFee.toFixed(2)}</span>
               </div>
+              {eligibleOffers.length > 0 && (
+                <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs space-y-1">
+                  <p className="font-extrabold text-amber-900">Eligible Wallet Offers ({eligibleOffers.length})</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {eligibleOffers.map((o) => (
+                      <span key={o.id} className="px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-900 font-bold">
+                        {o.name} ({o.discount_percent || 1}%)
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-amber-800">Highest eligible offer cashback is credited to your Wallet after delivery &amp; return period.</p>
+                </div>
+              )}
               <div className="flex justify-between font-extrabold text-gray-900 text-base pt-2 border-t border-gray-100">
                 <span>Grand Total</span>
                 <span className="text-brand-navy">₹{grandTotal.toFixed(2)}</span>
@@ -614,12 +651,29 @@ export function CheckoutPage() {
                   </span>
                 </div>
                 <div className="flex justify-between text-xs sm:text-sm text-gray-600">
+                  <span>Platform Fee</span>
+                  <span className="font-bold text-emerald-600">₹0</span>
+                </div>
+                <div className="flex justify-between text-xs sm:text-sm text-gray-600">
                   <div>
                     <span>Payment Gateway Fee ({platformFeePercent}%)</span>
                     <p className="text-[10px] text-gray-400">Transaction &amp; payment processing charge</p>
                   </div>
                   <span className="font-semibold text-gray-900">₹{currentPlatformFee.toFixed(2)}</span>
                 </div>
+                {eligibleOffers.length > 0 && (
+                  <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-[11px] space-y-1">
+                    <p className="font-extrabold text-amber-900">Eligible Wallet Offers</p>
+                    <div className="flex flex-wrap gap-1">
+                      {eligibleOffers.map((o) => (
+                        <span key={o.id} className="px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-900 font-bold">
+                          {o.name} ({o.discount_percent || 1}%)
+                        </span>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-amber-800">Highest eligible offer cashback credits after delivery &amp; return period.</p>
+                  </div>
+                )}
                 {discount > 0 && (
                   <div className="flex justify-between text-xs sm:text-sm text-emerald-600 font-semibold">
                     <span>Coupon Discount</span>

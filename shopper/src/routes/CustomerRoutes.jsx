@@ -30,6 +30,7 @@ import { PrivacyPolicyPage } from '../pages/PrivacyPolicyPage';
 import { TermsPage } from '../pages/TermsPage';
 import { DeleteAccountPage } from '../pages/DeleteAccountPage';
 import { ReferPage } from '../pages/ReferPage';
+import { AppDownloadPage } from '../pages/AppDownloadPage';
 import { WalletPage } from '../pages/WalletPage';
 import { StorePage } from '../pages/StorePage';
 import { StoresPage } from '../pages/StoresPage';
@@ -66,6 +67,7 @@ export function AnimatedAppRoutes() {
         <Route path="/offers" element={<PageTransition><OffersPage /></PageTransition>} />
         <Route path="/all-coupons" element={<PageTransition><CouponsPage /></PageTransition>} />
         <Route path="/refer" element={<PageTransition><ReferPage /></PageTransition>} />
+        <Route path="/app-download" element={<PageTransition><AppDownloadPage /></PageTransition>} />
         <Route path="/wallet" element={<PageTransition><WalletPage /></PageTransition>} />
         <Route path="/stores" element={<PageTransition><StoresPage /></PageTransition>} />
         <Route path="/store/:storeId" element={<PageTransition><StorePage /></PageTransition>} />

@@ -1,18 +1,20 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Store, Search, MapPin, RefreshCw } from 'lucide-react';
 import { Header } from '../components/Header';
+import { VendorCartoonAvatar } from '../components/VendorCartoonAvatar';
 import { useStoreData } from '../store/useStoreData';
 
 export function StoresPage() {
   const { vendors, loading, error, fetchData } = useStoreData();
-  const [query, setQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const [query, setQuery] = useState(() => searchParams.get('q') || '');
 
   const filteredVendors = (vendors || []).filter((v) => {
-    const name = (v.business_name || v.store_name || v.name || '').toLowerCase();
-    const addr = (v.address || '').toLowerCase();
     const q = query.trim().toLowerCase();
-    return !q || name.includes(q) || addr.includes(q);
+    if (!q) return true;
+    return [v.business_name, v.store_name, v.name, v.city, v.district, v.state, v.address, v.pincode]
+      .some((f) => f && String(f).toLowerCase().includes(q));
   });
 
   if (loading && (!vendors || vendors.length === 0)) {
@@ -84,12 +86,16 @@ export function StoresPage() {
                 to={`/store/${vendor.id}`}
                 className="flex flex-col group bg-white rounded-3xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
               >
-                <div className="w-full aspect-square relative overflow-hidden bg-gray-100">
-                  <img
-                    src={vendor.store_image || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=500&q=80'}
-                    alt={vendor.business_name || vendor.store_name || 'Vendor Shop'}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
+                <div className="w-full aspect-square relative overflow-hidden bg-gradient-to-br from-blue-50 to-indigo-50 flex items-center justify-center">
+                  {vendor.store_image ? (
+                    <img
+                      src={vendor.store_image}
+                      alt={vendor.business_name || vendor.store_name || 'Vendor Shop'}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : (
+                    <VendorCartoonAvatar index={vendor.id || i} size="lg" />
+                  )}
                   <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-md text-white text-[10px] font-medium px-2.5 py-1 rounded-full">
                     Verified
                   </div>

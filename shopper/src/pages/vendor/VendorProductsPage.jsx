@@ -280,9 +280,30 @@ export function VendorProductsPage() {
                 <div className="flex items-end justify-between mt-auto pt-4">
                   <p className="text-xl font-extrabold text-[#012980] tracking-tight">₹{displayPrice}</p>
                   {product.stock != null && (
-                    <span className="text-xs font-bold text-gray-400 bg-gray-50 px-2 py-1 rounded-lg border border-gray-100">Stock: {product.stock}</span>
+                    <span className="text-xs font-bold text-gray-400 bg-gray-50 px-2 py-1 rounded-lg border border-gray-100">Total: {product.stock}</span>
                   )}
                 </div>
+                {(() => {
+                  let parsed = [];
+                  try { parsed = typeof product.sizes === 'string' ? JSON.parse(product.sizes) : (Array.isArray(product.sizes) ? product.sizes : []); } catch {}
+                  const breakdown = [];
+                  parsed.forEach((v) => {
+                    if (Array.isArray(v?.sizes)) {
+                      v.sizes.forEach((sz) => breakdown.push(`${v.color || 'Default'} (${sz.size || 'Std'}) – ${sz.stock ?? 0}`));
+                    } else if (v?.size) {
+                      breakdown.push(`${v.size} – ${v.stock ?? 0}`);
+                    }
+                  });
+                  return breakdown.length > 0 ? (
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {breakdown.map((lbl, idx) => (
+                        <span key={idx} className="text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-200/70 px-2 py-0.5 rounded-md">
+                          {lbl}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null;
+                })()}
               </div>
 
               {/* Quick Stock Update (no re-approval required) */}

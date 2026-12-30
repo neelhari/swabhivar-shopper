@@ -9,6 +9,7 @@ export function CollectionPage() {
   const { type } = useParams();
   const [searchParams] = useSearchParams();
   const { products, loading } = useStoreData();
+  const genderFilter = searchParams.get('gender') || '';
 
   // Determine filtering logic and titles based on collection type
   let filteredProducts = [];
@@ -32,9 +33,28 @@ export function CollectionPage() {
     subtitle = searchParams.get('subtitle') || 'Special handpicked products just for you.';
     const selectedIds = searchParams.get('products') ? searchParams.get('products').split(',') : [];
     filteredProducts = products.filter(p => selectedIds.includes(p.id.toString()));
+  } else if (type) {
+    const decoded = decodeURIComponent(type).trim();
+    title = genderFilter ? `${genderFilter}'s ${decoded}` : decoded;
+    subtitle = `Curated ${decoded} products`;
+    const targetLower = decoded.toLowerCase();
+    filteredProducts = products.filter(p => {
+      let attrs = p.custom_attributes || {};
+      if (typeof attrs === 'string') { try { attrs = JSON.parse(attrs); } catch { attrs = {}; } }
+      const pCol = String(attrs.collection || p.collection || '').trim().toLowerCase();
+      return pCol === targetLower || pCol.includes(targetLower);
+    });
   } else {
-    title = 'Collection Not Found';
+    title = 'Collection';
     filteredProducts = [];
+  }
+
+  if (genderFilter) {
+    const gf = genderFilter.toLowerCase();
+    filteredProducts = filteredProducts.filter(p => {
+      const g = String(p.gender || 'Any').toLowerCase();
+      return g === gf || g === 'any' || g === 'unisex';
+    });
   }
 
   return (
@@ -64,9 +84,9 @@ export function CollectionPage() {
         ) : !loading && filteredProducts.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 bg-white rounded-xl shadow-sm border border-gray-100">
             <PackageOpen className="w-16 h-16 text-gray-300 mb-4" />
-            <h2 className="text-xl font-bold text-gray-900">No products found</h2>
+            <h2 className="text-2xl font-extrabold text-[#012980] font-serif">Coming Soon</h2>
             <p className="text-sm text-gray-500 mt-2 max-w-md text-center">
-              We couldn't find any products in this collection right now. Please check back later!
+              New products for this collection are coming soon! Check back shortly or explore other styles.
             </p>
             <Link to="/" className="mt-6 bg-brand-blue text-white font-bold px-8 py-3 rounded-full hover:bg-blue-700 transition-colors">
               Continue Shopping

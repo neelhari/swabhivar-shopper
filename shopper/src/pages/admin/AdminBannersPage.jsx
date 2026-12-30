@@ -57,6 +57,7 @@ export function AdminBannersPage() {
     image_url: "",
     link_url: "",
     type: "homepage_hero",
+    gender: "All",
     is_active: true
   });
   const [saving, setSaving] = useState(false);
@@ -90,6 +91,7 @@ export function AdminBannersPage() {
       image_url: "",
       link_url: "",
       type: selectedType,
+      gender: "All",
       is_active: true
     });
     setEditBanner({});
@@ -99,7 +101,8 @@ export function AdminBannersPage() {
   const handleEdit = (banner) => {
     setFormData({
       ...banner,
-      type: banner.type || "homepage_hero"
+      type: banner.type || "homepage_hero",
+      gender: banner.gender || "All"
     });
     setEditBanner(banner);
     setIsNew(false);
@@ -396,6 +399,29 @@ export function AdminBannersPage() {
                 <p className="text-[11px] text-gray-500 mt-1.5">
                   {PLACEMENT_CONFIG[formData.type || "homepage_hero"]?.hint}
                 </p>
+              </div>
+
+              {/* Target Gender */}
+              <div>
+                <label className="text-xs font-bold text-gray-800 uppercase tracking-wide mb-1.5 block">
+                  Target Gender (For Collections &amp; Gender-wise Banners)
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {["All", "Women", "Men"].map(g => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setFormData(prev => ({ ...prev, gender: g }))}
+                      className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${
+                        (formData.gender || "All") === g
+                          ? "bg-[#012980] text-white border-[#012980]"
+                          : "bg-gray-50 text-gray-700 border-gray-200 hover:border-[#012980]/40"
+                      }`}
+                    >
+                      {g === "All" ? "All Genders" : g}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Title */}

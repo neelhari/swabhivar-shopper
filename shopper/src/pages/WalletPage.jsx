@@ -6,6 +6,7 @@ import { useAuthStore } from '../store/useAuthStore';
 import { registerModal, navigateBackSafe } from '../utils/backNavigation';
 import api from '../utils/api';
 import { ShareReferralModal } from '../components/referral/ShareReferralModal';
+import { BrandedQrCard } from '../components/referral/BrandedQrCard';
 
 export function WalletPage() {
   const navigate = useNavigate();
@@ -149,47 +150,25 @@ export function WalletPage() {
         </div>
       </div>
 
-      {/* Referral Section */}
-      <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-3xl p-6 md:p-8 shadow-sm mb-8 relative overflow-hidden">
-        <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none">
-          <ShieldCheck className="w-40 h-40 text-blue-900" />
-        </div>
-        <div className="relative z-10">
-          <h3 className="text-xl font-bold text-[#0b162c] mb-2 font-serif">Refer & Earn 1% Commission</h3>
-          <p className="text-sm text-gray-600 mb-6 max-w-md">Share your unique referral code with friends. When they sign up and place an order, <span className="font-bold text-brand-navy">1% of their order value</span> will be instantly added to your wallet!</p>
-          
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm w-full max-w-md">
-            <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Your Referral Code</p>
-              <p className="text-xl sm:text-2xl font-extrabold text-brand-navy tracking-wider truncate select-all">{user?.referral_code || 'COMINGSOON'}</p>
-            </div>
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <button 
-                onClick={() => {
-                  navigator.clipboard.writeText(user?.referral_code || 'COMINGSOON');
-                  toast.success("Referral code copied!");
-                }}
-                className="flex-1 sm:flex-none bg-brand-navy hover:bg-blue-900 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shadow-sm active:scale-95 text-center"
-              >
-                Copy Code
-              </button>
-              <button 
-                onClick={() => setShareModalOpen(true)}
-                className="bg-blue-50 hover:bg-blue-100 text-brand-navy p-2.5 rounded-xl font-bold transition-all flex items-center justify-center border border-blue-200 shrink-0 shadow-sm active:scale-95"
-                title="Share Code"
-              >
-                <Share2 className="w-4 h-4 sm:w-5 sm:h-5" />
-              </button>
-            </div>
-          </div>
-          <Link 
-            to="/refer"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-navy hover:text-blue-900 transition-colors mt-3.5 group"
-          >
-            <span>View Full Referral Program & Reward Audit</span>
-            <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-          </Link>
-        </div>
+      {/* Wallet Offer Credit Note */}
+      <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 mb-6 text-xs text-emerald-950 leading-relaxed">
+        <strong>When Offer Amounts Are Credited:</strong> Wallet cashback from eligible offers (<strong>First Checkout</strong>, <strong>Third Checkout</strong>, <strong>Saturday &amp; Sunday</strong>, and <strong>Festival Offers</strong>) is credited automatically after your order is <strong>delivered and its return period is completed</strong> (or right after delivery for non-returnable items). Cancelled or returned orders do not receive offer credits.
+      </div>
+
+      {/* Referral QR Code Section (PhonePe-style Download & Share) */}
+      <div className="mb-8 space-y-3">
+        <BrandedQrCard
+          referralCode={user?.referral_code}
+          onShareModalOpen={() => setShareModalOpen(true)}
+          defaultRole="customer"
+        />
+        <Link 
+          to="/refer"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-navy hover:text-blue-900 transition-colors px-1 group"
+        >
+          <span>View Full Referral Program &amp; Reward History</span>
+          <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+        </Link>
       </div>
 
       <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-gray-100 mb-8">

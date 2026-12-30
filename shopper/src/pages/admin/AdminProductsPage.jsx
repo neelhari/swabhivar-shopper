@@ -136,7 +136,31 @@ export function AdminProductsPage() {
                       {p.vendor_id ? `Vendor #${p.vendor_id}` : 'Admin'}
                     </td>
                     <td className="px-5 py-3.5 font-semibold text-[#036e26]">₹{p.price || 0}</td>
-                    <td className="px-5 py-3.5 text-gray-600">{p.stock ?? '—'}</td>
+                    <td className="px-5 py-3.5 text-gray-600">
+                      {(() => {
+                        let parsed = [];
+                        try { parsed = typeof p.sizes === 'string' ? JSON.parse(p.sizes) : (Array.isArray(p.sizes) ? p.sizes : []); } catch {}
+                        const breakdown = [];
+                        parsed.forEach((v) => {
+                          if (Array.isArray(v?.sizes)) {
+                            v.sizes.forEach((sz) => breakdown.push(`${v.color || 'Default'} (${sz.size || 'Std'}) – ${sz.stock ?? 0}`));
+                          } else if (v?.size) {
+                            breakdown.push(`${v.size} – ${v.stock ?? 0}`);
+                          }
+                        });
+                        return breakdown.length > 0 ? (
+                          <div className="flex flex-wrap gap-1 max-w-[220px]">
+                            {breakdown.map((lbl, idx) => (
+                              <span key={idx} className="text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-200/70 px-1.5 py-0.5 rounded">
+                                {lbl}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span>{p.stock ?? '—'}</span>
+                        );
+                      })()}
+                    </td>
                     <td className="px-5 py-3.5">
                       <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold ${S.cls}`}>
                         <SIcon className="w-3 h-3" /> {S.label}

@@ -228,14 +228,26 @@ export function CartPage() {
             <div className="lg:col-span-8 space-y-4">
               {items.map(item => (
               <div key={`${item.product?.id || item.product_id}-${item.variant?.size || 'default'}`} className="animate-cart-item bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-gray-200 hover:shadow-md transition-all p-3 sm:p-4 flex gap-3 sm:gap-4 relative overflow-hidden">
-                <div className="w-20 h-20 sm:w-24 sm:h-24 bg-gray-50 rounded-xl shrink-0 p-1.5 sm:p-2 border border-gray-100 flex items-center justify-center self-start">
+                <div
+                  onClick={() => {
+                    const pid = item.product?.id || item.product_id;
+                    if (pid) navigate(`/product/${pid}`);
+                  }}
+                  className="w-20 h-20 sm:w-24 sm:h-24 bg-gray-50 rounded-xl shrink-0 p-1.5 sm:p-2 border border-gray-100 flex items-center justify-center self-start cursor-pointer hover:border-[#012980]/40 transition-colors"
+                >
                   <img src={item.product?.images && item.product.images.length > 0 ? item.product.images[0] : item.product?.image_url} alt={item.product?.name || 'Product'} className="w-full h-full object-contain mix-blend-multiply" />
                 </div>
                 
                 <div className="flex flex-col justify-between py-0.5 flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-sm sm:text-base font-bold text-gray-900 leading-snug line-clamp-2">{item.product?.name}</h3>
+                    <div
+                      onClick={() => {
+                        const pid = item.product?.id || item.product_id;
+                        if (pid) navigate(`/product/${pid}`);
+                      }}
+                      className="min-w-0 flex-1 cursor-pointer group"
+                    >
+                      <h3 className="text-sm sm:text-base font-bold text-gray-900 group-hover:text-[#012980] transition-colors leading-snug line-clamp-2">{item.product?.name}</h3>
                       <div className="flex gap-1.5 flex-wrap mt-1">
                         <span className="text-[10px] sm:text-[11px] text-gray-600 font-semibold bg-gray-100 border border-gray-200 px-2 py-0.5 rounded-md">
                           {item.variant?.size || 'Standard'}

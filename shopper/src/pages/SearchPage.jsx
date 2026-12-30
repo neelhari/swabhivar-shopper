@@ -38,17 +38,31 @@ export function SearchPage() {
   const filteredProducts = products.filter(product => {
     if (!query) return false;
     const searchLower = query.toLowerCase();
+    const attrsStr = typeof product.custom_attributes === 'string'
+      ? product.custom_attributes.toLowerCase()
+      : JSON.stringify(product.custom_attributes || {}).toLowerCase();
     return (
       (product.name && String(product.name).toLowerCase().includes(searchLower)) ||
       (product.category && String(product.category).toLowerCase().includes(searchLower)) ||
-      (product.description && String(product.description).toLowerCase().includes(searchLower))
+      (product.subcategory && String(product.subcategory).toLowerCase().includes(searchLower)) ||
+      (product.model && String(product.model).toLowerCase().includes(searchLower)) ||
+      (product.material && String(product.material).toLowerCase().includes(searchLower)) ||
+      (product.description && String(product.description).toLowerCase().includes(searchLower)) ||
+      attrsStr.includes(searchLower)
     );
   });
 
   const filteredVendors = vendors?.filter(vendor => {
     if (!query) return false;
     const searchLower = query.toLowerCase();
-    return vendor.business_name && String(vendor.business_name).toLowerCase().includes(searchLower);
+    return (
+      (vendor.business_name && String(vendor.business_name).toLowerCase().includes(searchLower)) ||
+      (vendor.store_name && String(vendor.store_name).toLowerCase().includes(searchLower)) ||
+      (vendor.city && String(vendor.city).toLowerCase().includes(searchLower)) ||
+      (vendor.district && String(vendor.district).toLowerCase().includes(searchLower)) ||
+      (vendor.state && String(vendor.state).toLowerCase().includes(searchLower)) ||
+      (vendor.address && String(vendor.address).toLowerCase().includes(searchLower))
+    );
   });
 
   const handleTagClick = (tag) => {

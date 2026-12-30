@@ -599,12 +599,13 @@ router.get('/banners', async (req, res) => {
 });
 
 router.post('/banners', async (req, res) => {
-  const { title, image_url, link_url, is_active, type } = req.body;
+  const { title, image_url, link_url, is_active, type, gender } = req.body;
   try {
+    await pool.query("ALTER TABLE banners ADD COLUMN IF NOT EXISTS gender VARCHAR(20) DEFAULT 'All'").catch(() => {});
     const bannerType = type || 'homepage_hero';
     const result = await pool.query(
-      'INSERT INTO banners (title, image_url, link_url, is_active, type) VALUES ($1, $2, $3, $4, $5) RETURNING *',
-      [title, image_url, link_url, is_active ?? true, bannerType]
+      'INSERT INTO banners (title, image_url, link_url, is_active, type, gender) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
+      [title, image_url, link_url, is_active ?? true, bannerType, gender || 'All']
     );
     res.json({ banner: result.rows[0] });
   } catch (err) {
@@ -613,11 +614,12 @@ router.post('/banners', async (req, res) => {
 });
 
 router.put('/banners/:id', async (req, res) => {
-  const { title, image_url, link_url, is_active, type } = req.body;
+  const { title, image_url, link_url, is_active, type, gender } = req.body;
   try {
+    await pool.query("ALTER TABLE banners ADD COLUMN IF NOT EXISTS gender VARCHAR(20) DEFAULT 'All'").catch(() => {});
     const result = await pool.query(
-      'UPDATE banners SET title=$1, image_url=$2, link_url=$3, is_active=$4, type=COALESCE($5, type, \'homepage_hero\') WHERE id=$6 RETURNING *',
-      [title, image_url, link_url, is_active ?? true, type, req.params.id]
+      'UPDATE banners SET title=$1, image_url=$2, link_url=$3, is_active=$4, type=COALESCE($5, type, \'homepage_hero\'), gender=COALESCE($6, gender, \'All\') WHERE id=$7 RETURNING *',
+      [title, image_url, link_url, is_active ?? true, type, gender || 'All', req.params.id]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Banner not found' });

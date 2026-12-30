@@ -10,6 +10,10 @@ export default function StoreProfilePage() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [selectedGender, setSelectedGender] = useState('All');
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedCollection, setSelectedCollection] = useState('All');
+  const [sortBy, setSortBy] = useState('featured');
 
   useEffect(() => {
     fetchStoreData();
@@ -50,10 +54,31 @@ export default function StoreProfilePage() {
     );
   }
 
-  const filteredProducts = products.filter(p => {
-    if (!search) return true;
-    return p.name && String(p.name).toLowerCase().includes(search.toLowerCase());
-  });
+  const storeCategories = Array.from(new Set(products.map(p => p.category).filter(Boolean)));
+  const storeCollections = Array.from(new Set(products.map(p => {
+    let attrs = p.custom_attributes || {};
+    if (typeof attrs === 'string') { try { attrs = JSON.parse(attrs); } catch { attrs = {}; } }
+    return attrs.collection || p.collection;
+  }).filter(Boolean)));
+
+  const filteredProducts = products
+    .filter(p => {
+      if (search && !(p.name && String(p.name).toLowerCase().includes(search.toLowerCase()))) return false;
+      if (selectedGender !== 'All' && String(p.gender || '').toLowerCase() !== selectedGender.toLowerCase()) return false;
+      if (selectedCategory !== 'All' && String(p.category || '').toLowerCase() !== selectedCategory.toLowerCase()) return false;
+      if (selectedCollection !== 'All') {
+        let attrs = p.custom_attributes || {};
+        if (typeof attrs === 'string') { try { attrs = JSON.parse(attrs); } catch { attrs = {}; } }
+        const col = String(attrs.collection || p.collection || '').toLowerCase();
+        if (col !== selectedCollection.toLowerCase()) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'price_asc') return Number(a.price || 0) - Number(b.price || 0);
+      if (sortBy === 'price_desc') return Number(b.price || 0) - Number(a.price || 0);
+      return 0;
+    });
 
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
@@ -95,19 +120,66 @@ export default function StoreProfilePage() {
 
       {/* Store Products */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 border-b border-gray-200 pb-4">
-          <h2 className="text-2xl font-bold text-gray-900">All Products</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5 border-b border-gray-200 pb-4">
+          <h2 className="text-2xl font-bold text-gray-900">All Products ({filteredProducts.length})</h2>
           
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input 
-              type="text" 
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search in store..." 
-              className="pl-9 pr-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-navy/20 focus:border-brand-navy w-full sm:w-64"
-            />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input 
+                type="text" 
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search in store..." 
+                className="pl-9 pr-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-navy/20 focus:border-brand-navy w-full sm:w-56"
+              />
+            </div>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700"
+            >
+              <option value="featured">Sort: Featured</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+            </select>
           </div>
+        </div>
+
+        {/* Store Filter Pills: Gender, Category & Collection */}
+        <div className="flex flex-wrap items-center gap-2 mb-6">
+          {['All', 'Women', 'Men'].map(g => (
+            <button
+              key={g}
+              type="button"
+              onClick={() => setSelectedGender(g)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition ${
+                selectedGender === g ? 'bg-[#012980] text-white border-[#012980]' : 'bg-white text-gray-700 border-gray-200'
+              }`}
+            >
+              {g === 'All' ? 'All Genders' : g}
+            </button>
+          ))}
+          {storeCategories.length > 0 && (
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="px-3 py-1.5 bg-white border border-gray-200 rounded-full text-xs font-bold text-gray-700"
+            >
+              <option value="All">All Categories</option>
+              {storeCategories.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          )}
+          {storeCollections.length > 0 && (
+            <select
+              value={selectedCollection}
+              onChange={(e) => setSelectedCollection(e.target.value)}
+              className="px-3 py-1.5 bg-white border border-gray-200 rounded-full text-xs font-bold text-gray-700"
+            >
+              <option value="All">All Collections</option>
+              {storeCollections.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          )}
         </div>
 
         {filteredProducts.length > 0 ? (

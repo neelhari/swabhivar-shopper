@@ -63,6 +63,8 @@ export function CategoryListingPage() {
   const searchQuery = searchParams.get('search') || '';
   const priceQuery = searchParams.get('price') || '';
   const genderQuery = searchParams.get('gender') || '';
+  const collectionQuery = searchParams.get('collection') || '';
+  const typeQuery = searchParams.get('type') || '';
 
   // Prevent body scroll and register modal close handler when mobile filter is open
   useEffect(() => {
@@ -197,7 +199,25 @@ export function CategoryListingPage() {
         matchGender = g === qg || g === 'any' || g === 'unisex';
       }
 
-      return matchCat && matchSubcategory && matchSearch && matchPrice && matchGender;
+      let matchCollection = true;
+      if (collectionQuery) {
+        const cq = collectionQuery.trim().toLowerCase();
+        let attrs = p.custom_attributes || {};
+        if (typeof attrs === 'string') { try { attrs = JSON.parse(attrs); } catch { attrs = {}; } }
+        const pCol = String(attrs.collection || p.collection || '').trim().toLowerCase();
+        matchCollection = pCol === cq || pCol.includes(cq);
+      }
+
+      let matchType = true;
+      if (typeQuery) {
+        const tq = typeQuery.trim().toLowerCase();
+        let attrs = p.custom_attributes || {};
+        if (typeof attrs === 'string') { try { attrs = JSON.parse(attrs); } catch { attrs = {}; } }
+        const pType = String(p.model || attrs.type || '').trim().toLowerCase();
+        matchType = pType === tq || pType.includes(tq);
+      }
+
+      return matchCat && matchSubcategory && matchSearch && matchPrice && matchGender && matchCollection && matchType;
     });
 
     if (sortBy === 'price_asc') {
@@ -206,7 +226,17 @@ export function CategoryListingPage() {
       return [...list].sort((a, b) => getProductPrice(b) - getProductPrice(a));
     }
     return list;
-  }, [products, categoryId, searchQuery, modelQuery, priceQuery, genderQuery, sortBy, categories]);
+  }, [products, categoryId, searchQuery, modelQuery, priceQuery, genderQuery, collectionQuery, typeQuery, sortBy, categories]);
+
+  const handleParamToggle = (key, value) => {
+    const newParams = Object.fromEntries(searchParams.entries());
+    if (value && String(newParams[key] || '').toLowerCase() !== String(value).toLowerCase()) {
+      newParams[key] = value;
+    } else {
+      delete newParams[key];
+    }
+    setSearchParams(newParams);
+  };
 
   const handleGenderChange = (g) => {
     const newParams = Object.fromEntries(searchParams.entries());
@@ -497,22 +527,24 @@ export function CategoryListingPage() {
 
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 md:py-8">
 
-        {/* Myntra-style Men & Women Image Click Buttons (Directly below header) */}
-        <div className="grid grid-cols-2 gap-3 mb-5 max-w-xl mx-auto">
+        {/* Men & Women Design: Clean Glowing Gradient Cards (No Photos) */}
+        <div className="grid grid-cols-2 gap-3.5 mb-5 max-w-xl mx-auto">
           {[
             {
               key: 'Men',
               label: 'Men',
               subtitle: 'Shirts, Kurtas & More',
-              img: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=300&q=80',
-              activeBg: 'bg-blue-50 border-[#012980] ring-2 ring-[#012980]/20',
+              idleCls: 'bg-gradient-to-br from-slate-900 via-[#012980] to-blue-700 text-white border-blue-400/30 shadow-[0_8px_24px_rgba(1,41,128,0.22)]',
+              activeCls: 'bg-gradient-to-br from-slate-950 via-[#012980] to-cyan-500 text-white border-cyan-300 ring-2 ring-cyan-400/50 shadow-[0_10px_30px_rgba(6,182,212,0.35)]',
+              glowCls: 'bg-cyan-400/25',
             },
             {
               key: 'Women',
               label: 'Women',
               subtitle: 'Sarees, Kurtis & More',
-              img: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=300&q=80',
-              activeBg: 'bg-pink-50 border-[#012980] ring-2 ring-[#012980]/20',
+              idleCls: 'bg-gradient-to-br from-[#581c87] via-[#9d174d] to-[#e11d48] text-white border-pink-400/30 shadow-[0_8px_24px_rgba(190,24,93,0.22)]',
+              activeCls: 'bg-gradient-to-br from-[#4c0519] via-[#be185d] to-[#f43f5e] text-white border-pink-300 ring-2 ring-pink-400/50 shadow-[0_10px_30px_rgba(244,63,94,0.35)]',
+              glowCls: 'bg-amber-300/25',
             },
           ].map((item) => {
             const isActive = genderQuery.toLowerCase() === item.key.toLowerCase();
@@ -521,24 +553,16 @@ export function CategoryListingPage() {
                 key={item.key}
                 type="button"
                 onClick={() => handleGenderChange(item.key)}
-                className={`flex items-center gap-3 p-2.5 sm:p-3 rounded-2xl border transition-all text-left shadow-xs active:scale-[0.98] ${
-                  isActive
-                    ? item.activeBg
-                    : 'bg-white border-gray-200 hover:border-[#012980]/50'
+                className={`relative overflow-hidden flex items-center justify-between gap-2 px-4 py-4 sm:px-5 sm:py-5 rounded-2xl border transition-all text-left active:scale-[0.98] ${
+                  isActive ? item.activeCls : item.idleCls
                 }`}
               >
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden shrink-0 bg-gray-100 border border-gray-100">
-                  <img src={item.img} alt={item.label} className="w-full h-full object-cover object-top" />
+                <div className={`absolute -right-5 -top-5 w-20 h-20 rounded-full blur-xl pointer-events-none ${item.glowCls}`} />
+                <div className="min-w-0 flex-1 relative z-10">
+                  <span className="text-base sm:text-lg font-extrabold tracking-tight block">{item.label}</span>
+                  <p className="text-[11px] text-white/80 truncate mt-0.5">{item.subtitle}</p>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className={`text-sm sm:text-base font-extrabold ${isActive ? 'text-[#012980]' : 'text-gray-900'}`}>
-                      {item.label}
-                    </span>
-                    <ChevronRight className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#012980]' : 'text-gray-400'}`} />
-                  </div>
-                  <p className="text-[11px] text-gray-500 truncate mt-0.5">{item.subtitle}</p>
-                </div>
+                <ChevronRight className="w-5 h-5 shrink-0 text-white/90 relative z-10" />
               </button>
             );
           })}
@@ -656,29 +680,75 @@ export function CategoryListingPage() {
                 </div>
               )}
 
-              {/* 3. Shop by Budget Strip */}
-              <div className="bg-white border border-gray-100 rounded-2xl px-3.5 py-3 shadow-xs">
-                <p className="text-[11px] font-extrabold text-gray-500 uppercase tracking-wider mb-2">Shop by Budget</p>
-                <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-0.5">
-                  {budgetOptions.map(b => {
-                    const active = priceQuery === b.id;
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        onClick={() => handlePriceChange(b.id)}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
-                          active
-                            ? 'bg-[#e85d2c] text-white border-[#e85d2c]'
-                            : 'bg-amber-50/50 text-gray-800 border-amber-200/70 hover:border-[#e85d2c]'
-                        }`}
-                      >
-                        {b.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              {/* 3. Gender-Dependent Collection & Type Filters */}
+              {(() => {
+                const genderCats = categories.filter(c => !genderQuery || !c.gender || String(c.gender).toLowerCase() === genderQuery.toLowerCase());
+                const parseList = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return []; } })() : []);
+                const collectionsList = Array.from(new Set([
+                  ...genderCats.flatMap(c => parseList(c.collections)),
+                  ...genderProductsPool.map(p => {
+                    let attrs = p.custom_attributes || {};
+                    if (typeof attrs === 'string') { try { attrs = JSON.parse(attrs); } catch { attrs = {}; } }
+                    return attrs.collection || p.collection;
+                  })
+                ].map(x => (typeof x === 'string' ? x : x?.name || '').trim()).filter(Boolean))).slice(0, 12);
+
+                const typesList = Array.from(new Set([
+                  ...genderCats.flatMap(c => parseList(c.types)),
+                  ...genderProductsPool.map(p => p.model)
+                ].map(x => (typeof x === 'string' ? x : x?.name || '').trim()).filter(Boolean))).slice(0, 12);
+
+                return (
+                  <>
+                    {collectionsList.length > 0 && (
+                      <div className="bg-white border border-gray-100 rounded-2xl px-3.5 py-3 shadow-xs">
+                        <p className="text-[11px] font-extrabold text-gray-500 uppercase tracking-wider mb-2">
+                          {genderQuery ? `${genderQuery}'s Collections` : 'Collections'}
+                        </p>
+                        <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-0.5">
+                          {collectionsList.map(col => {
+                            const active = collectionQuery.toLowerCase() === col.toLowerCase();
+                            return (
+                              <button
+                                key={col}
+                                type="button"
+                                onClick={() => handleParamToggle('collection', col)}
+                                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
+                                  active ? 'bg-purple-700 text-white border-purple-700' : 'bg-purple-50/50 text-purple-900 border-purple-200 hover:border-purple-500'
+                                }`}
+                              >
+                                {col}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    {typesList.length > 0 && (
+                      <div className="bg-white border border-gray-100 rounded-2xl px-3.5 py-3 shadow-xs">
+                        <p className="text-[11px] font-extrabold text-gray-500 uppercase tracking-wider mb-2">Type / Style</p>
+                        <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-0.5">
+                          {typesList.map(t => {
+                            const active = typeQuery.toLowerCase() === t.toLowerCase();
+                            return (
+                              <button
+                                key={t}
+                                type="button"
+                                onClick={() => handleParamToggle('type', t)}
+                                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
+                                  active ? 'bg-[#012980] text-white border-[#012980]' : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-[#012980]/50'
+                                }`}
+                              >
+                                {t}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           );
         })()}
@@ -919,11 +989,11 @@ export function CategoryListingPage() {
 
               {filteredProducts.length === 0 && (
                 <div className="col-span-full py-20 text-center flex flex-col items-center bg-white rounded-3xl shadow-xs border border-gray-100 px-4">
-                  <div className="w-16 h-16 bg-gray-50 border border-gray-100 rounded-full flex items-center justify-center mb-4">
-                    <Search className="w-7 h-7 text-gray-400" />
+                  <div className="w-16 h-16 bg-blue-50 border border-blue-100 rounded-full flex items-center justify-center mb-4">
+                    <Search className="w-7 h-7 text-[#012980]" />
                   </div>
-                  <h3 className="text-xl font-extrabold text-[#012980] mb-2 font-serif">No products found</h3>
-                  <p className="text-gray-500 text-xs sm:text-sm max-w-md">No items match your active filters or search. Try clearing or relaxing some filters.</p>
+                  <h3 className="text-2xl font-extrabold text-[#012980] mb-2 font-serif">Coming Soon</h3>
+                  <p className="text-gray-500 text-xs sm:text-sm max-w-md">New products for this selection are coming soon! Check back shortly or explore other categories.</p>
                   <button 
                     onClick={() => { 
                       handleCategoryChange('all'); 
@@ -931,7 +1001,7 @@ export function CategoryListingPage() {
                     }} 
                     className="mt-6 bg-[#012980] hover:bg-blue-900 text-white font-bold px-6 py-2.5 rounded-xl shadow-xs transition-all active:scale-95 text-xs sm:text-sm"
                   >
-                    Clear All Filters
+                    Explore All Products
                   </button>
                 </div>
               )}

@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import api from '../../utils/api';
 import { ShareReferralModal } from './ShareReferralModal';
+import { BrandedQrCard } from './BrandedQrCard';
 
 export function ReferralView({ mode = 'auto' }) {
   const customerAuth = useAuthStore();
@@ -264,49 +265,14 @@ export function ReferralView({ mode = 'auto' }) {
         </div>
       </div>
 
-      {/* Referral Eligibility & Cancellation Rule Banner */}
-      <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 text-xs text-blue-950 leading-relaxed">
-        <strong>How Referral Rewards Work:</strong> Referral commission is calculated strictly on <strong>product price only</strong> (excluding delivery &amp; payment gateway fees). Rewards unlock only after the order is <strong>delivered and its return period is completed</strong>. If an order or item is cancelled or returned, its referral reward is automatically cancelled.
-      </div>
-
-      {/* Referral QR Code & Vendor Referral Wallet Redeem */}
+      {/* Referral QR Code & Separate Refer & Earn Wallet */}
       {referralCode && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* QR Code Card */}
-          <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex flex-col sm:flex-row items-center gap-5">
-            <div className="w-36 h-36 rounded-2xl border border-gray-200 p-2 bg-white shrink-0 flex items-center justify-center">
-              <img src={qrImageUrl} alt="Referral QR Code" className="w-full h-full object-contain" />
-            </div>
-            <div className="flex-1 text-center sm:text-left min-w-0">
-              <h3 className="font-extrabold text-gray-900 text-base">Referral QR Code</h3>
-              <p className="text-xs text-gray-500 mt-1">
-                Scan to sign up with your referral code automatically applied.
-              </p>
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-3">
-                <button
-                  type="button"
-                  onClick={() => setQrTarget('customer')}
-                  className={`px-3 py-1 rounded-full text-xs font-bold border ${qrTarget === 'customer' ? 'bg-[#012980] text-white border-[#012980]' : 'bg-gray-50 text-gray-700 border-gray-200'}`}
-                >
-                  Customer Link
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setQrTarget('vendor')}
-                  className={`px-3 py-1 rounded-full text-xs font-bold border ${qrTarget === 'vendor' ? 'bg-[#f97316] text-white border-[#f97316]' : 'bg-gray-50 text-gray-700 border-gray-200'}`}
-                >
-                  Vendor Link
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { navigator.clipboard.writeText(referralLink); toast.success('Referral link copied!'); }}
-                  className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#012980] border border-blue-200"
-                >
-                  Copy Link
-                </button>
-              </div>
-            </div>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+          <BrandedQrCard
+            referralCode={referralCode}
+            onShareModalOpen={() => setShareModalOpen(true)}
+            defaultRole={activeRole === 'vendor' ? 'vendor' : 'customer'}
+          />
 
           {/* Separate Refer & Earn Wallet (For Both Vendors & Customers -> Admin Refer & Earn Payouts) */}
           <div className="bg-white p-5 rounded-2xl border border-orange-200/80 shadow-sm flex flex-col justify-between gap-3">

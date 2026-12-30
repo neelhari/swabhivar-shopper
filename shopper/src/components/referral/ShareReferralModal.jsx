@@ -43,14 +43,16 @@ export function ShareReferralModal({ isOpen, onClose, referralCode }) {
   const baseOrigin = (import.meta.env.VITE_APP_URL || fallbackOrigin).replace(/\/$/, '');
   const code = (referralCode || '').trim();
 
-  const vendorShareUrl = `${baseOrigin}/vendor-signup?ref=${code}`;
-  const customerShareUrl = `${baseOrigin}/?ref=${code}`;
+  const vendorShareUrl = `${baseOrigin}/app-download?role=vendor&ref=${encodeURIComponent(code)}`;
+  const customerShareUrl = `${baseOrigin}/app-download?role=customer&ref=${encodeURIComponent(code)}`;
 
   const currentUrl = selectedTarget === 'vendor' ? vendorShareUrl : customerShareUrl;
-  const currentTitle = selectedTarget === 'vendor' ? 'Sell on Shopper - Vendor Registration' : 'Shop on Shopper - Amazing Products & Deals';
+  const currentTitle = selectedTarget === 'vendor'
+    ? 'Swabhivar Vendor — Grow More. Reach More. Earn More.'
+    : 'Swabhivar Shopper — Shop More. Save More. Earn More.';
   const currentMessage = selectedTarget === 'vendor'
-    ? `Join Swabhivar Shoppers as a vendor and start growing your business today! Register using my referral link:\n${vendorShareUrl}`
-    : `Shop the best deals and quality products on Swabhivar Shoppers! Check it out here:\n${customerShareUrl}`;
+    ? `Grow More. Reach More. Earn More!\nRegister your shop for ₹0 on Swabhivar Vendor App, list unlimited products, and reach customers nationwide!\nDownload & Join here:\n${vendorShareUrl}`
+    : `Shop More. Save More. Earn More!\nShop authentic local brands on Swabhivar Shopper & unlock 1st & 3rd Checkout Offers, Weekend Special Deals & Wallet Cashback with ₹0 Platform Fee!\nDownload & Join here:\n${customerShareUrl}`;
 
   const handleCopyLink = async () => {
     try {

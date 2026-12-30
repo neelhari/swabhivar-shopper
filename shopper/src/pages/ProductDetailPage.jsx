@@ -102,7 +102,12 @@ export function ProductDetailPage() {
     : (product ? (product.images?.length > 0 ? product.images : (product.image_url ? [product.image_url] : [])) : []);
 
   const variantWithColor = { ...selectedSizeObj, color: parsedSizes[selectedVariantIdx]?.color || '' };
-  const maxStock = product?.stock !== null && product?.stock !== undefined ? parseInt(product.stock, 10) : 999;
+  const sizeStockVal = selectedSizeObj && selectedSizeObj.stock !== undefined && selectedSizeObj.stock !== null && selectedSizeObj.stock !== ''
+    ? parseInt(selectedSizeObj.stock, 10)
+    : null;
+  const maxStock = sizeStockVal !== null && !isNaN(sizeStockVal)
+    ? sizeStockVal
+    : (product?.stock !== null && product?.stock !== undefined ? parseInt(product.stock, 10) : 999);
   const isOutOfStock = maxStock <= 0;
   const isAdded = cartItems?.some(item =>
     item.product.id === product?.id &&
@@ -277,12 +282,12 @@ export function ProductDetailPage() {
           </div>
 
           {/* Main image */}
-          <div className="w-full h-full" onClick={() => setIsImageModalOpen(true)}>
+          <div className="w-full h-full bg-gradient-to-b from-slate-50 via-white to-slate-100 flex items-center justify-center p-4" onClick={() => setIsImageModalOpen(true)}>
             <img
               src={imgError ? PLACEHOLDER : (mainImg || productImages[0] || PLACEHOLDER)}
               alt={product.name}
               onError={() => setImgError(true)}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain rounded-2xl drop-shadow-md"
             />
           </div>
         </div>
@@ -343,7 +348,7 @@ export function ProductDetailPage() {
               </div>
             )}
             {/* Main */}
-            <div className="flex-1 relative bg-white rounded-3xl overflow-hidden border border-gray-100 shadow-md aspect-square flex items-center justify-center cursor-zoom-in group"
+            <div className="flex-1 relative bg-gradient-to-br from-slate-50 via-white to-blue-50/30 rounded-3xl overflow-hidden border border-gray-200/80 shadow-[0_12px_40px_rgba(1,41,128,0.08)] aspect-square flex items-center justify-center cursor-zoom-in group p-6"
               onClick={() => setIsImageModalOpen(true)}>
               <div className="absolute top-4 right-4 z-10 flex flex-col gap-2">
                 <button onClick={(e) => { e.stopPropagation(); toggleWishlist(product.id); }}
@@ -409,7 +414,7 @@ export function ProductDetailPage() {
           {/* Category tag */}
           {product.category && (
             <div className="text-gray-500 text-[11px] font-semibold mb-1 uppercase tracking-wide">
-              {product.category} · KANCHIPURAM, TN
+              {product.category}
             </div>
           )}
 
@@ -438,11 +443,17 @@ export function ProductDetailPage() {
             </div>
             <div>
               {isOutOfStock ? (
-                <span className="text-xs font-bold text-red-600 bg-red-50 border border-red-200 px-2.5 py-1 rounded-full">Out of Stock</span>
+                <span className="text-xs font-bold text-red-600 bg-red-50 border border-red-200 px-2.5 py-1 rounded-full">
+                  Out of Stock {currentVariant?.color || selectedSizeObj?.size ? `(${[currentVariant?.color, selectedSizeObj?.size].filter(Boolean).join(' • ')})` : ''}
+                </span>
               ) : maxStock <= 5 ? (
-                <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">Only {maxStock} left in stock</span>
+                <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
+                  Only {maxStock} left {[currentVariant?.color, selectedSizeObj?.size].filter(Boolean).length > 0 ? `(${[currentVariant?.color, selectedSizeObj?.size].filter(Boolean).join(' • ')})` : 'in stock'}
+                </span>
               ) : (
-                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">In Stock ({maxStock} available)</span>
+                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                  In Stock: {maxStock} {[currentVariant?.color, selectedSizeObj?.size].filter(Boolean).length > 0 ? `(${[currentVariant?.color, selectedSizeObj?.size].filter(Boolean).join(' • ')})` : 'available'}
+                </span>
               )}
             </div>
           </div>
@@ -564,7 +575,7 @@ export function ProductDetailPage() {
             </div>
           )}
 
-          {/* Sizes + Size Chart + Separate Product Size vs Courier Package Size */}
+          {/* Sizes + Vendor Manual Measurements + Size Chart */}
           {(() => {
             const allCats = useStoreData.getState().categories || [];
             const matchedCat = allCats.find(c => String(c.name || '').toLowerCase() === String(product.category || '').toLowerCase());
@@ -572,8 +583,9 @@ export function ProductDetailPage() {
               ? (() => { try { return JSON.parse(product.custom_attributes); } catch { return {}; } })()
               : (product.custom_attributes || {});
             const sizeChartImg = product.size_chart_url || pAttrs.size_chart_url || matchedCat?.customer_size_chart_url || null;
-            const pkgDims = [product.length || pAttrs.length, product.width || pAttrs.width, product.height || pAttrs.height].filter(Boolean);
-            const pkgWeight = product.shipping_weight || product.weight || pAttrs.shipping_weight || pAttrs.weight;
+            const measurementsObj = (selectedSizeObj?.measurements && typeof selectedSizeObj.measurements === 'object')
+              ? Object.entries(selectedSizeObj.measurements).filter(([, v]) => String(v || '').trim() !== '')
+              : [];
 
             return (
               <>
@@ -605,24 +617,20 @@ export function ProductDetailPage() {
                         </button>
                       ))}
                     </div>
-                  </div>
-                )}
 
-                {/* Separate Product Size vs Courier Package Size Card */}
-                {(selectedSizeObj?.size || pkgDims.length > 0 || pkgWeight) && (
-                  <div className="mb-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                    <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
-                      <span className="text-[10px] font-bold text-gray-400 uppercase block">Product Size</span>
-                      <span className="font-bold text-gray-900">{selectedSizeObj?.size || pAttrs.product_size || 'Standard Fit'}</span>
-                    </div>
-                    {(pkgDims.length > 0 || pkgWeight) && (
-                      <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
-                        <span className="text-[10px] font-bold text-gray-400 uppercase block">Courier Package Size</span>
-                        <span className="font-bold text-gray-900">
-                          {pkgDims.length === 3 ? `${pkgDims.join(' × ')} cm` : ''}
-                          {pkgDims.length === 3 && pkgWeight ? ' • ' : ''}
-                          {pkgWeight ? `${pkgWeight}` : ''}
+                    {/* Vendor Manual Measurements for selected size */}
+                    {measurementsObj.length > 0 && (
+                      <div className="mt-3 p-3 rounded-xl bg-blue-50/50 border border-blue-100">
+                        <span className="text-[11px] font-bold text-[#012980] uppercase tracking-wide block mb-1.5">
+                          Size {selectedSizeObj?.size} Measurements
                         </span>
+                        <div className="flex flex-wrap gap-2">
+                          {measurementsObj.map(([field, val]) => (
+                            <span key={field} className="text-xs font-semibold text-gray-800 bg-white border border-blue-200/80 px-2.5 py-1 rounded-lg">
+                              {field}: <strong>{val}&rdquo;</strong>
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>

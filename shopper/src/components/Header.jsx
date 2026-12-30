@@ -154,6 +154,7 @@ function OffersDropdown() {
 }
 
 function DesktopFullHeader({ cartCount, wishlistCount, token, user, handleLogout }) {
+  const navigate = useNavigate();
   const { products } = useStoreData();
   const [productQuery, setProductQuery] = useState('');
   
@@ -199,8 +200,19 @@ function DesktopFullHeader({ cartCount, wishlistCount, token, user, handleLogout
 
           {/* Right Action Icons & Search */}
           <div className="flex-1 flex items-center justify-end gap-3 xl:gap-5">
-            <div className="relative hidden xl:block w-[240px] group">
-              <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 group-focus-within:text-brand-navy transition-colors z-10" />
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (productQuery.trim()) {
+                  navigate(`/search?q=${encodeURIComponent(productQuery.trim())}`);
+                  setProductQuery('');
+                }
+              }}
+              className="relative hidden xl:block w-[240px] group"
+            >
+              <button type="submit" aria-label="Search" className="absolute left-4 top-1/2 -translate-y-1/2 z-10 text-gray-400 group-focus-within:text-brand-navy transition-colors">
+                <Search className="w-4 h-4" />
+              </button>
               <input type="text" placeholder="Search products..."
                 value={productQuery}
                 onChange={(e) => setProductQuery(e.target.value)}
@@ -220,7 +232,7 @@ function DesktopFullHeader({ cartCount, wishlistCount, token, user, handleLogout
                    {productResults.length === 0 && <div className="p-4 text-center text-sm text-gray-500">No products found</div>}
                 </div>
               )}
-            </div>
+            </form>
 
             <div className="flex items-center gap-2 xl:gap-3">
               <Link to="/refer" className="hidden lg:flex items-center gap-2 px-2.5 xl:px-3 py-1.5 xl:py-2 bg-[#f36b21]/10 hover:bg-[#f36b21]/20 rounded-full border border-[#f36b21]/20 transition-all cursor-pointer hover:-translate-y-1 group">
