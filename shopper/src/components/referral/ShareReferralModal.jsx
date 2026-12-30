@@ -97,7 +97,7 @@ export function ShareReferralModal({ isOpen, onClose, referralCode }) {
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-white shrink-0">
           <div className="flex items-center gap-2.5">
             {modalStep === 'details' && (
-              <button 
+              <button
                 onClick={() => setModalStep('select')}
                 className="p-1 -ml-1 text-gray-500 hover:text-gray-800 rounded-lg transition"
                 title="Back to options"
@@ -110,13 +110,13 @@ export function ShareReferralModal({ isOpen, onClose, referralCode }) {
                 {modalStep === 'select' ? 'Share Referral' : (selectedTarget === 'vendor' ? 'Refer a Vendor' : 'Refer a Customer')}
               </h3>
               <p className="text-xs text-gray-500 mt-0.5">
-                {modalStep === 'select' 
-                  ? 'Choose who you want to invite to Shopper' 
+                {modalStep === 'select'
+                  ? 'Choose who you want to invite to Shopper'
                   : (selectedTarget === 'vendor' ? 'Invite someone to sell on Shopper' : 'Invite someone to shop on Shopper')}
               </p>
             </div>
           </div>
-          <button 
+          <button
             onClick={handleClose}
             className="p-1.5 text-gray-400 hover:text-gray-700 rounded-full hover:bg-gray-100 transition"
           >
@@ -175,17 +175,16 @@ export function ShareReferralModal({ isOpen, onClose, referralCode }) {
             /* STEP 2: SHARE INTERFACE WITH DESTINATION & ACTIONS */
             <div className="space-y-4">
               {/* Destination Info Box */}
-              <div className={`p-3.5 rounded-2xl border text-xs ${
-                selectedTarget === 'vendor' 
-                  ? 'bg-orange-50/70 border-orange-200 text-orange-900' 
-                  : 'bg-blue-50/70 border-blue-200 text-blue-900'
-              }`}>
+              <div className={`p-3.5 rounded-2xl border text-xs ${selectedTarget === 'vendor'
+                ? 'bg-orange-50/70 border-orange-200 text-orange-900'
+                : 'bg-blue-50/70 border-blue-200 text-blue-900'
+                }`}>
                 <div className="flex items-center gap-2 font-bold mb-1">
                   {selectedTarget === 'vendor' ? <Store className="w-4 h-4 text-orange-600" /> : <ShoppingBag className="w-4 h-4 text-[#012980]" />}
                   <span>Destination: {selectedTarget === 'vendor' ? 'Vendor Registration Page' : 'Customer Shopping App'}</span>
                 </div>
                 <p className="opacity-80 text-[11px] leading-snug">
-                  {selectedTarget === 'vendor' 
+                  {selectedTarget === 'vendor'
                     ? 'Opens the vendor signup form with your referral code automatically applied.'
                     : 'Opens the shopping app and attributes customer orders to your referral code.'}
                 </p>
@@ -197,19 +196,18 @@ export function ShareReferralModal({ isOpen, onClose, referralCode }) {
                   Generated Referral Link
                 </label>
                 <div className="flex items-center gap-2 p-2.5 bg-gray-50 rounded-xl border border-gray-200">
-                  <input 
-                    type="text" 
-                    readOnly 
-                    value={currentUrl} 
+                  <input
+                    type="text"
+                    readOnly
+                    value={currentUrl}
                     className="bg-transparent text-xs text-gray-700 font-mono flex-1 outline-none truncate"
                   />
                   <button
                     onClick={handleCopyLink}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
-                      copiedLink 
-                        ? 'bg-green-600 text-white' 
-                        : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-100'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${copiedLink
+                      ? 'bg-green-600 text-white'
+                      : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-100'
+                      }`}
                   >
                     {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     {copiedLink ? 'Copied' : 'Copy'}

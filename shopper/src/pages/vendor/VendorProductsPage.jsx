@@ -6,11 +6,11 @@ import { useNavigate } from 'react-router-dom';
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
 
 const STATUS_CONFIG = {
-  pending:  { label: 'Pending Review', icon: Clock,         cls: 'bg-amber-100 text-amber-700' },
-  approved: { label: 'Live',           icon: CheckCircle,   cls: 'bg-green-100 text-green-700' },
-  rejected: { label: 'Rejected',       icon: XCircle,       cls: 'bg-red-100 text-red-600' },
-  draft:    { label: 'Draft',          icon: FileText,      cls: 'bg-gray-100 text-gray-600' },
-  archived: { label: 'Archived',       icon: Archive,       cls: 'bg-purple-100 text-purple-700 border-purple-200' },
+  pending: { label: 'Pending Review', icon: Clock, cls: 'bg-amber-100 text-amber-700' },
+  approved: { label: 'Live', icon: CheckCircle, cls: 'bg-green-100 text-green-700' },
+  rejected: { label: 'Rejected', icon: XCircle, cls: 'bg-red-100 text-red-600' },
+  draft: { label: 'Draft', icon: FileText, cls: 'bg-gray-100 text-gray-600' },
+  archived: { label: 'Archived', icon: Archive, cls: 'bg-purple-100 text-purple-700 border-purple-200' },
 };
 
 export function VendorProductsPage() {
@@ -86,11 +86,11 @@ export function VendorProductsPage() {
       });
       const data = await res.json();
       if (res.ok && data.vendor) setVendor(data.vendor);
-    } catch {}
+    } catch { }
   };
 
-  useEffect(() => { 
-    fetchProfile(); 
+  useEffect(() => {
+    fetchProfile();
   }, []);
 
   useEffect(() => {
@@ -104,9 +104,9 @@ export function VendorProductsPage() {
       const res = await fetch(`${BACKEND_URL}/vendor/products/${id}`, {
         method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` }
       });
-      if (res.ok) { 
-        toast.success('Product deleted'); 
-        fetchProducts(activeTab); 
+      if (res.ok) {
+        toast.success('Product deleted');
+        fetchProducts(activeTab);
       }
     } catch { toast.error('Failed to delete'); }
   };
@@ -122,7 +122,7 @@ export function VendorProductsPage() {
 
   let canAddProduct = true;
   let limitMessage = '';
-  
+
   if (subStats && !subStats.isUnlimited) {
     if (subStats.remaining <= 0) {
       canAddProduct = false;
@@ -154,13 +154,12 @@ export function VendorProductsPage() {
               {activeTab === 'active' ? `${activeCount} Active` : `${archivedCount} Archived`}
             </span>
             {subStats && activeTab === 'active' && (
-              <span className={`text-xs font-bold px-3 py-1 rounded-full border shadow-sm ${
-                subStats.isUnlimited 
-                  ? 'text-green-700 bg-green-50 border-green-200' 
-                  : subStats.remaining === 0 
-                    ? 'text-red-700 bg-red-50 border-red-200' 
-                    : 'text-blue-700 bg-blue-50 border-blue-200'
-              }`}>
+              <span className={`text-xs font-bold px-3 py-1 rounded-full border shadow-sm ${subStats.isUnlimited
+                ? 'text-green-700 bg-green-50 border-green-200'
+                : subStats.remaining === 0
+                  ? 'text-red-700 bg-red-50 border-red-200'
+                  : 'text-blue-700 bg-blue-50 border-blue-200'
+                }`}>
                 {subStats.isUnlimited ? 'Unlimited Plan' : `${subStats.remaining} Remaining in Plan`}
               </span>
             )}
@@ -197,32 +196,28 @@ export function VendorProductsPage() {
       <div className="flex items-center gap-2 border-b border-gray-200 pb-2 overflow-x-auto">
         <button
           onClick={() => setActiveTab('active')}
-          className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all whitespace-nowrap ${
-            activeTab === 'active'
-              ? 'bg-[#012980] text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-100'
-          }`}
+          className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all whitespace-nowrap ${activeTab === 'active'
+            ? 'bg-[#012980] text-white shadow-sm'
+            : 'text-gray-600 hover:bg-gray-100'
+            }`}
         >
           Active Products
-          <span className={`text-xs px-2 py-0.5 rounded-full ${
-            activeTab === 'active' ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'
-          }`}>
+          <span className={`text-xs px-2 py-0.5 rounded-full ${activeTab === 'active' ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'
+            }`}>
             {activeCount}
           </span>
         </button>
         <button
           onClick={() => setActiveTab('archived')}
-          className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all whitespace-nowrap ${
-            activeTab === 'archived'
-              ? 'bg-[#012980] text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-100'
-          }`}
+          className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all whitespace-nowrap ${activeTab === 'archived'
+            ? 'bg-[#012980] text-white shadow-sm'
+            : 'text-gray-600 hover:bg-gray-100'
+            }`}
         >
           <Archive className="w-4 h-4" />
           Archived Products
-          <span className={`text-xs px-2 py-0.5 rounded-full ${
-            activeTab === 'archived' ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'
-          }`}>
+          <span className={`text-xs px-2 py-0.5 rounded-full ${activeTab === 'archived' ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'
+            }`}>
             {archivedCount}
           </span>
         </button>
@@ -285,7 +280,7 @@ export function VendorProductsPage() {
                 </div>
                 {(() => {
                   let parsed = [];
-                  try { parsed = typeof product.sizes === 'string' ? JSON.parse(product.sizes) : (Array.isArray(product.sizes) ? product.sizes : []); } catch {}
+                  try { parsed = typeof product.sizes === 'string' ? JSON.parse(product.sizes) : (Array.isArray(product.sizes) ? product.sizes : []); } catch { }
                   const breakdown = [];
                   parsed.forEach((v) => {
                     if (Array.isArray(v?.sizes)) {

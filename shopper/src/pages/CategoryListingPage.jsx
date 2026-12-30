@@ -53,7 +53,7 @@ export function CategoryListingPage() {
         } else {
           api.get('/general/banners?type=category_page_banner')
             .then(res2 => { if (res2.data?.banners) setBanners(res2.data.banners); })
-            .catch(() => {});
+            .catch(() => { });
         }
       })
       .catch(e => console.error(e));
@@ -487,8 +487,8 @@ export function CategoryListingPage() {
                 </button>
               )}
             </div>
-            <button 
-              onClick={openMobileFiltersModal} 
+            <button
+              onClick={openMobileFiltersModal}
               className="lg:hidden w-11 h-11 bg-[#012980] rounded-2xl flex items-center justify-center text-white shadow-md hover:bg-blue-900 transition-all shrink-0 relative"
               aria-label="Open Filters"
             >
@@ -553,9 +553,8 @@ export function CategoryListingPage() {
                 key={item.key}
                 type="button"
                 onClick={() => handleGenderChange(item.key)}
-                className={`relative overflow-hidden flex items-center justify-between gap-2 px-4 py-4 sm:px-5 sm:py-5 rounded-2xl border transition-all text-left active:scale-[0.98] ${
-                  isActive ? item.activeCls : item.idleCls
-                }`}
+                className={`relative overflow-hidden flex items-center justify-between gap-2 px-4 py-4 sm:px-5 sm:py-5 rounded-2xl border transition-all text-left active:scale-[0.98] ${isActive ? item.activeCls : item.idleCls
+                  }`}
               >
                 <div className={`absolute -right-5 -top-5 w-20 h-20 rounded-full blur-xl pointer-events-none ${item.glowCls}`} />
                 <div className="min-w-0 flex-1 relative z-10">
@@ -666,11 +665,10 @@ export function CategoryListingPage() {
                           key={sub}
                           type="button"
                           onClick={() => handleModelChange(active ? '' : sub)}
-                          className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
-                            active
-                              ? 'bg-[#012980] text-white border-[#012980]'
-                              : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-[#012980]/50'
-                          }`}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${active
+                            ? 'bg-[#012980] text-white border-[#012980]'
+                            : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-[#012980]/50'
+                            }`}
                         >
                           {sub}
                         </button>
@@ -713,9 +711,8 @@ export function CategoryListingPage() {
                                 key={col}
                                 type="button"
                                 onClick={() => handleParamToggle('collection', col)}
-                                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
-                                  active ? 'bg-purple-700 text-white border-purple-700' : 'bg-purple-50/50 text-purple-900 border-purple-200 hover:border-purple-500'
-                                }`}
+                                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${active ? 'bg-purple-700 text-white border-purple-700' : 'bg-purple-50/50 text-purple-900 border-purple-200 hover:border-purple-500'
+                                  }`}
                               >
                                 {col}
                               </button>
@@ -735,9 +732,8 @@ export function CategoryListingPage() {
                                 key={t}
                                 type="button"
                                 onClick={() => handleParamToggle('type', t)}
-                                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
-                                  active ? 'bg-[#012980] text-white border-[#012980]' : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-[#012980]/50'
-                                }`}
+                                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${active ? 'bg-[#012980] text-white border-[#012980]' : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-[#012980]/50'
+                                  }`}
                               >
                                 {t}
                               </button>
@@ -903,9 +899,9 @@ export function CategoryListingPage() {
               {modelQuery && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 text-[#012980] border border-blue-200 rounded-full text-xs font-bold shadow-2xs">
                   <span>{modelQuery}</span>
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => handleModelChange('')} 
+                    onClick={() => handleModelChange('')}
                     className="hover:text-red-500 rounded-full p-0.5"
                     aria-label="Remove subcategory filter"
                   >
@@ -916,9 +912,9 @@ export function CategoryListingPage() {
               {priceQuery && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 text-[#012980] border border-blue-200 rounded-full text-xs font-bold shadow-2xs">
                   <span>{PRICE_RANGES.find(p => p.id === priceQuery)?.label || priceQuery}</span>
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => handlePriceChange('')} 
+                    onClick={() => handlePriceChange('')}
                     className="hover:text-red-500 rounded-full p-0.5"
                     aria-label="Remove price filter"
                   >
@@ -929,9 +925,9 @@ export function CategoryListingPage() {
               {sortBy !== 'featured' && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 text-[#012980] border border-blue-200 rounded-full text-xs font-bold shadow-2xs">
                   <span>{SORT_OPTIONS.find(s => s.id === sortBy)?.label || sortBy}</span>
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => setSortBy('featured')} 
+                    onClick={() => setSortBy('featured')}
                     className="hover:text-red-500 rounded-full p-0.5"
                     aria-label="Reset sort"
                   >
@@ -994,11 +990,11 @@ export function CategoryListingPage() {
                   </div>
                   <h3 className="text-2xl font-extrabold text-[#012980] mb-2 font-serif">Coming Soon</h3>
                   <p className="text-gray-500 text-xs sm:text-sm max-w-md">New products for this selection are coming soon! Check back shortly or explore other categories.</p>
-                  <button 
-                    onClick={() => { 
-                      handleCategoryChange('all'); 
-                      setSortBy('featured'); 
-                    }} 
+                  <button
+                    onClick={() => {
+                      handleCategoryChange('all');
+                      setSortBy('featured');
+                    }}
                     className="mt-6 bg-[#012980] hover:bg-blue-900 text-white font-bold px-6 py-2.5 rounded-xl shadow-xs transition-all active:scale-95 text-xs sm:text-sm"
                   >
                     Explore All Products
@@ -1035,14 +1031,14 @@ export function CategoryListingPage() {
       {showMobileFilters && (
         <div className="fixed inset-0 z-[60] lg:hidden flex">
           {/* Backdrop */}
-          <div 
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity" 
-            onClick={() => setShowMobileFilters(false)} 
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+            onClick={() => setShowMobileFilters(false)}
           />
 
           {/* Modal Panel */}
           <div className="relative ml-auto w-[92%] sm:w-[85%] max-w-md bg-white h-full flex flex-col shadow-2xl transition-transform">
-            
+
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3.5 border-b border-gray-200 bg-white">
               <div className="flex items-center gap-2">
@@ -1054,9 +1050,9 @@ export function CategoryListingPage() {
                   </span>
                 )}
               </div>
-              <button 
+              <button
                 type="button"
-                onClick={() => setShowMobileFilters(false)} 
+                onClick={() => setShowMobileFilters(false)}
                 className="p-1.5 text-gray-500 hover:text-gray-900 rounded-full hover:bg-gray-100 transition-colors"
                 aria-label="Close filters"
               >
@@ -1066,19 +1062,18 @@ export function CategoryListingPage() {
 
             {/* 2-Column Body */}
             <div className="flex-1 flex min-h-0">
-              
+
               {/* Left Column: Facet Tabs */}
               <div className="w-36 sm:w-40 bg-gray-50/80 border-r border-gray-200 flex flex-col overflow-y-auto">
-                
+
                 {/* Tab: Categories */}
                 <button
                   type="button"
                   onClick={() => setActiveFilterTab('categories')}
-                  className={`flex items-center justify-between p-3.5 text-left text-xs font-bold border-l-4 transition-colors ${
-                    activeFilterTab === 'categories'
-                      ? 'bg-white text-[#012980] border-[#012980] shadow-2xs'
-                      : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
-                  }`}
+                  className={`flex items-center justify-between p-3.5 text-left text-xs font-bold border-l-4 transition-colors ${activeFilterTab === 'categories'
+                    ? 'bg-white text-[#012980] border-[#012980] shadow-2xs'
+                    : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
+                    }`}
                 >
                   <span>Categories</span>
                   {stagedCat !== 'all' && (
@@ -1090,11 +1085,10 @@ export function CategoryListingPage() {
                 <button
                   type="button"
                   onClick={() => setActiveFilterTab('subcategories')}
-                  className={`flex items-center justify-between p-3.5 text-left text-xs font-bold border-l-4 transition-colors ${
-                    activeFilterTab === 'subcategories'
-                      ? 'bg-white text-[#012980] border-[#012980] shadow-2xs'
-                      : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
-                  }`}
+                  className={`flex items-center justify-between p-3.5 text-left text-xs font-bold border-l-4 transition-colors ${activeFilterTab === 'subcategories'
+                    ? 'bg-white text-[#012980] border-[#012980] shadow-2xs'
+                    : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
+                    }`}
                 >
                   <span>Subcategories</span>
                   {stagedSub ? (
@@ -1108,11 +1102,10 @@ export function CategoryListingPage() {
                 <button
                   type="button"
                   onClick={() => setActiveFilterTab('price')}
-                  className={`flex items-center justify-between p-3.5 text-left text-xs font-bold border-l-4 transition-colors ${
-                    activeFilterTab === 'price'
-                      ? 'bg-white text-[#012980] border-[#012980] shadow-2xs'
-                      : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
-                  }`}
+                  className={`flex items-center justify-between p-3.5 text-left text-xs font-bold border-l-4 transition-colors ${activeFilterTab === 'price'
+                    ? 'bg-white text-[#012980] border-[#012980] shadow-2xs'
+                    : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
+                    }`}
                 >
                   <span>Price Range</span>
                   {stagedPrice && (
@@ -1124,11 +1117,10 @@ export function CategoryListingPage() {
                 <button
                   type="button"
                   onClick={() => setActiveFilterTab('sort')}
-                  className={`flex items-center justify-between p-3.5 text-left text-xs font-bold border-l-4 transition-colors ${
-                    activeFilterTab === 'sort'
-                      ? 'bg-white text-[#012980] border-[#012980] shadow-2xs'
-                      : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
-                  }`}
+                  className={`flex items-center justify-between p-3.5 text-left text-xs font-bold border-l-4 transition-colors ${activeFilterTab === 'sort'
+                    ? 'bg-white text-[#012980] border-[#012980] shadow-2xs'
+                    : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
+                    }`}
                 >
                   <span>Sort By</span>
                   {stagedSort !== 'featured' && (
@@ -1140,7 +1132,7 @@ export function CategoryListingPage() {
 
               {/* Right Column: Tab Content */}
               <div className="flex-1 p-3.5 overflow-y-auto bg-white custom-scrollbar">
-                
+
                 {/* CATEGORIES CONTENT */}
                 {activeFilterTab === 'categories' && (
                   <div className="space-y-1.5">
@@ -1148,11 +1140,10 @@ export function CategoryListingPage() {
                     <button
                       type="button"
                       onClick={() => handleStagedCategorySelect('all')}
-                      className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-semibold transition-all ${
-                        stagedCat === 'all'
-                          ? 'border-[#012980] bg-blue-50/60 text-[#012980] font-bold'
-                          : 'border-gray-200 text-gray-700 hover:bg-gray-50'
-                      }`}
+                      className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-semibold transition-all ${stagedCat === 'all'
+                        ? 'border-[#012980] bg-blue-50/60 text-[#012980] font-bold'
+                        : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                        }`}
                     >
                       <span>All Products</span>
                       {stagedCat === 'all' && <Check className="w-4 h-4 text-[#012980]" />}
@@ -1162,11 +1153,10 @@ export function CategoryListingPage() {
                         key={cat.id}
                         type="button"
                         onClick={() => handleStagedCategorySelect(cat.id.toString())}
-                        className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-semibold transition-all ${
-                          stagedCat === cat.id.toString()
-                            ? 'border-[#012980] bg-blue-50/60 text-[#012980] font-bold'
-                            : 'border-gray-200 text-gray-700 hover:bg-gray-50'
-                        }`}
+                        className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-semibold transition-all ${stagedCat === cat.id.toString()
+                          ? 'border-[#012980] bg-blue-50/60 text-[#012980] font-bold'
+                          : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                          }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           {cat.image_url ? (
@@ -1215,16 +1205,14 @@ export function CategoryListingPage() {
                               key={idx}
                               type="button"
                               onClick={() => setStagedSub(isSelected ? '' : sub)}
-                              className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-semibold transition-all ${
-                                isSelected
-                                  ? 'border-[#012980] bg-blue-50/60 text-[#012980] font-bold'
-                                  : 'border-gray-200 text-gray-700 hover:bg-gray-50'
-                              }`}
+                              className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-semibold transition-all ${isSelected
+                                ? 'border-[#012980] bg-blue-50/60 text-[#012980] font-bold'
+                                : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                                }`}
                             >
                               <span className="capitalize">{sub}</span>
-                              <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                                isSelected ? 'border-[#012980] bg-[#012980]' : 'border-gray-300 bg-white'
-                              }`}>
+                              <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${isSelected ? 'border-[#012980] bg-[#012980]' : 'border-gray-300 bg-white'
+                                }`}>
                                 {isSelected && <Check className="w-3 h-3 text-white" strokeWidth={3} />}
                               </div>
                             </button>
@@ -1258,16 +1246,14 @@ export function CategoryListingPage() {
                             key={opt.id}
                             type="button"
                             onClick={() => setStagedPrice(isSelected ? '' : opt.id)}
-                            className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-semibold transition-all ${
-                              isSelected
-                                ? 'border-[#012980] bg-blue-50/60 text-[#012980] font-bold'
-                                : 'border-gray-200 text-gray-700 hover:bg-gray-50'
-                            }`}
+                            className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-semibold transition-all ${isSelected
+                              ? 'border-[#012980] bg-blue-50/60 text-[#012980] font-bold'
+                              : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                              }`}
                           >
                             <span>{opt.label}</span>
-                            <div className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${
-                              isSelected ? 'border-[#012980] bg-[#012980]' : 'border-gray-300 bg-white'
-                            }`}>
+                            <div className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${isSelected ? 'border-[#012980] bg-[#012980]' : 'border-gray-300 bg-white'
+                              }`}>
                               {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                             </div>
                           </button>
@@ -1289,16 +1275,14 @@ export function CategoryListingPage() {
                             key={opt.id}
                             type="button"
                             onClick={() => setStagedSort(opt.id)}
-                            className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-semibold transition-all ${
-                              isSelected
-                                ? 'border-[#012980] bg-blue-50/60 text-[#012980] font-bold'
-                                : 'border-gray-200 text-gray-700 hover:bg-gray-50'
-                            }`}
+                            className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-semibold transition-all ${isSelected
+                              ? 'border-[#012980] bg-blue-50/60 text-[#012980] font-bold'
+                              : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                              }`}
                           >
                             <span>{opt.label}</span>
-                            <div className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${
-                              isSelected ? 'border-[#012980] bg-[#012980]' : 'border-gray-300 bg-white'
-                            }`}>
+                            <div className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${isSelected ? 'border-[#012980] bg-[#012980]' : 'border-gray-300 bg-white'
+                              }`}>
                               {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                             </div>
                           </button>
