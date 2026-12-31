@@ -756,7 +756,7 @@ export function VendorProductFormPage() {
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-extrabold text-gray-900 uppercase">Main Display Image (Cover Photo) *</p>
-                  <p className="text-[11px] text-gray-500">This primary photo appears on Home, Shop &amp; Search cards. You can also set any color photo below as Display.</p>
+                  <p className="text-[11px] text-gray-500">Size: 800 × 800 px (1:1 Square) — Shown on Home, Shop &amp; Search cards.</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 pt-1">
@@ -808,7 +808,7 @@ export function VendorProductFormPage() {
                   {/* Color Photos (All Images) */}
                   <div>
                     <p className="text-[11px] font-bold text-gray-500 uppercase mb-2">
-                      Color Gallery Photos (All Images for {variant.color || `Color ${cIdx + 1}`})
+                      Color Gallery Photos (Size: 800 × 800 px • All Images for {variant.color || `Color ${cIdx + 1}`})
                     </p>
                     <div className="flex flex-wrap gap-2.5">
                       {(variant.images || []).map((img, iIdx) => {

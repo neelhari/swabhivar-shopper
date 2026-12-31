@@ -38,11 +38,13 @@ export function CollectionPage() {
     title = genderFilter ? `${genderFilter}'s ${decoded}` : decoded;
     subtitle = `Curated ${decoded} products`;
     const targetLower = decoded.toLowerCase();
+    const coreKeyword = targetLower.replace(/\b(collection|wear)\b/g, '').trim();
     filteredProducts = products.filter(p => {
       let attrs = p.custom_attributes || {};
       if (typeof attrs === 'string') { try { attrs = JSON.parse(attrs); } catch { attrs = {}; } }
       const pCol = String(attrs.collection || p.collection || '').trim().toLowerCase();
-      return pCol === targetLower || pCol.includes(targetLower);
+      if (!pCol) return false;
+      return pCol === targetLower || pCol.includes(targetLower) || targetLower.includes(pCol) || (coreKeyword && pCol.includes(coreKeyword));
     });
   } else {
     title = 'Collection';

@@ -10,43 +10,43 @@ const PLACEMENT_CONFIG = {
     label: "Homepage Top Slider",
     badge: "bg-blue-50 text-blue-700 border-blue-200",
     aspect: "aspect-[21/9]",
-    hint: "Recommended: 1920x800 or 16:9 landscape. Displays in top hero carousel on Home."
+    hint: "Banner Size: 1920 × 800 px"
   },
   offer_banner: {
     label: "Homepage Offers Strip",
     badge: "bg-orange-50 text-orange-700 border-orange-200",
     aspect: "aspect-[3/1]",
-    hint: "Recommended: 1200x360 wide strip. Displays below the location bar and above the Hero Slider on Home."
+    hint: "Banner Size: 1200 × 360 px"
   },
   category_banner: {
     label: "Shop / Category Page Banner",
     badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
     aspect: "aspect-[21/9] md:aspect-[3/1]",
-    hint: "Recommended: 1200x400 landscape. Displays above products in Shop & Category pages."
+    hint: "Banner Size: 1200 × 400 px"
   },
   collection_banner: {
     label: "Beautiful Collections",
     badge: "bg-purple-50 text-purple-700 border-purple-200",
     aspect: "aspect-[3/4]",
-    hint: "Recommended: 600x800 or 3:4 portrait card. Displays in the Collections grid on Home (select Men or Women below)."
+    hint: "Banner Size: 600 × 800 px"
   },
   collection_men: {
     label: "Men's Collection Banner",
     badge: "bg-sky-50 text-sky-700 border-sky-200",
     aspect: "aspect-[3/4]",
-    hint: "Recommended: 600x800 or 3:4 portrait card. Displays specifically in Men's Collections on Home."
+    hint: "Banner Size: 600 × 800 px"
   },
   collection_women: {
     label: "Women's Collection Banner",
     badge: "bg-pink-50 text-pink-700 border-pink-200",
     aspect: "aspect-[3/4]",
-    hint: "Recommended: 600x800 or 3:4 portrait card. Displays specifically in Women's Collections on Home."
+    hint: "Banner Size: 600 × 800 px"
   },
   vendor_app_banner: {
     label: "Vendor App Top Banner",
     badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
     aspect: "aspect-[3/1]",
-    hint: "Recommended: 1200x360 wide banner. Displays at the top of the Vendor App Dashboard."
+    hint: "Banner Size: 1200 × 360 px"
   }
 };
 
