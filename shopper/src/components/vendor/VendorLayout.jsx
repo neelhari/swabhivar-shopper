@@ -49,14 +49,16 @@ export function VendorLayout({ children }) {
   const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
   const [showGuidelines, setShowGuidelines] = useState(false);
 
+  const currentVendorToken = localStorage.getItem("vendor_token");
+
   useEffect(() => {
-    const token = localStorage.getItem("vendor_token");
-    if (!token) {
+    if (!currentVendorToken) {
+      setVendor(null);
       navigate("/vendor-login");
       return;
     }
 
-    fetch(`${BACKEND_URL}/vendorAuth/me`, { headers: { Authorization: `Bearer ${token}` } })
+    fetch(`${BACKEND_URL}/vendorAuth/me`, { headers: { Authorization: `Bearer ${currentVendorToken}` } })
       .then((r) => r.json())
       .then((d) => {
         if (!d.vendor) { navigate("/vendor-login"); return; }
@@ -64,7 +66,7 @@ export function VendorLayout({ children }) {
         registerPushNotifications('vendor');
       })
       .catch(() => navigate("/vendor-login"));
-  }, [navigate]);
+  }, [navigate, currentVendorToken]);
 
   // Close drawer on route change
   useEffect(() => {

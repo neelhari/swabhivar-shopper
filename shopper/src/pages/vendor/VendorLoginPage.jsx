@@ -32,6 +32,7 @@ export function VendorLoginPage() {
     e.preventDefault();
     setLoading(true);
     try {
+      localStorage.removeItem("vendor_token");
       const res = await fetch(`${BACKEND_URL}/vendorAuth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

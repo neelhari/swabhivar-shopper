@@ -207,16 +207,16 @@ export function HomePage() {
         </form>
         {productQuery && (
           <div className="absolute top-full left-4 right-4 mt-2 bg-white rounded-2xl shadow-xl border border-gray-100 p-2 z-[70] max-h-[60vh] overflow-y-auto">
-             {productResults.map(p => (
-                <Link to={`/product/${p.id}`} key={p.id} className="flex items-center gap-3 p-3 hover:bg-gray-50 rounded-xl transition-colors border-b border-gray-50 last:border-0">
-                  <img src={p.image_url || p.images?.[0]} className="w-12 h-12 object-cover rounded-lg shrink-0" />
-                  <div>
-                    <h4 className="font-bold text-sm text-gray-900 line-clamp-1">{p.name}</h4>
-                    <p className="text-xs text-gray-500">₹{p.price}</p>
-                  </div>
-                </Link>
-             ))}
-             {productResults.length === 0 && <div className="p-4 text-center text-sm text-gray-500">No products found</div>}
+            {productResults.map(p => (
+              <Link to={`/product/${p.id}`} key={p.id} className="flex items-center gap-3 p-3 hover:bg-gray-50 rounded-xl transition-colors border-b border-gray-50 last:border-0">
+                <img src={p.image_url || p.images?.[0]} className="w-12 h-12 object-cover rounded-lg shrink-0" />
+                <div>
+                  <h4 className="font-bold text-sm text-gray-900 line-clamp-1">{p.name}</h4>
+                  <p className="text-xs text-gray-500">₹{p.price}</p>
+                </div>
+              </Link>
+            ))}
+            {productResults.length === 0 && <div className="p-4 text-center text-sm text-gray-500">No products found</div>}
           </div>
         )}
       </div>
@@ -245,7 +245,7 @@ export function HomePage() {
                 <line x1="18" y1="12" x2="22" y2="12" strokeWidth="2" strokeLinecap="round" />
               </svg>
             </button>
-            <input 
+            <input
               type="text"
               value={shopQuery}
               onChange={(e) => setShopQuery(e.target.value)}
@@ -269,7 +269,7 @@ export function HomePage() {
                   </div>
                   <div className="min-w-0">
                     <h4 className="font-bold text-sm text-gray-900 truncate">{vendor.business_name || vendor.store_name}</h4>
-                    <p className="text-xs text-gray-500 flex items-center gap-1 truncate"><MapPin className="w-3 h-3 shrink-0"/> {[vendor.city, vendor.state, vendor.address].filter(Boolean).join(', ') || 'Verified Shop'}</p>
+                    <p className="text-xs text-gray-500 flex items-center gap-1 truncate"><MapPin className="w-3 h-3 shrink-0" /> {[vendor.city, vendor.state, vendor.address].filter(Boolean).join(', ') || 'Verified Shop'}</p>
                   </div>
                 </Link>
               ))}
@@ -345,44 +345,44 @@ export function HomePage() {
 
       {/* 1.5. Shop by Store (Vendors) */}
       {(vendors.length > 0 || loading) && (
-      <div className="animate-section z-30 mb-8 px-4 max-w-[1280px] mx-auto mt-8">
-        <div className="flex justify-between items-end mb-4">
-          <div>
-            <h3 className="text-2xl font-bold text-gray-900 tracking-tight font-serif mb-1">Shop by Store</h3>
-            <p className="text-gray-500 text-sm">Buy directly from a shop</p>
+        <div className="animate-section z-30 mb-8 px-4 max-w-[1280px] mx-auto mt-8">
+          <div className="flex justify-between items-end mb-4">
+            <div>
+              <h3 className="text-2xl font-bold text-gray-900 tracking-tight font-serif mb-1">Shop by Store</h3>
+              <p className="text-gray-500 text-sm">Buy directly from a shop</p>
+            </div>
+            <Link to="/stores" className="text-brand-navy hover:text-red-900 text-sm font-medium transition-colors">See all {'>'}</Link>
           </div>
-          <Link to="/stores" className="text-brand-navy hover:text-red-900 text-sm font-medium transition-colors">See all {'>'}</Link>
-        </div>
-        <div className="flex gap-4 md:gap-6 overflow-x-auto hide-scrollbar pb-4 snap-x">
-          {vendors.map((vendor, i) => {
-            const theme = getVendorCardTheme(vendor.id || i);
-            return (
-              <Link key={vendor.id} to={`/store/${vendor.id}`} className={`w-[172px] md:w-[215px] shrink-0 snap-start flex flex-col group rounded-3xl overflow-hidden shadow-sm border hover:shadow-md transition-all ${theme.cardBg}`}>
-                <div className="w-full aspect-[4/3] relative overflow-hidden rounded-t-3xl bg-white/60 flex items-center justify-center">
-                  {vendor.store_image ? (
-                    <img
-                      src={vendor.store_image}
-                      alt={vendor.business_name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  ) : (
-                    <VendorCartoonAvatar index={vendor.id || i} size="lg" />
-                  )}
-                </div>
-                <div className="p-3 flex items-center gap-2.5">
-                  <VendorCartoonAvatar index={vendor.id || i} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <h4 className="font-extrabold text-gray-900 text-xs sm:text-sm truncate">{vendor.business_name || vendor.store_name || 'Vendor Shop'}</h4>
-                    <p className="mt-0.5 text-[10px] text-gray-600 truncate">
-                      {vendor.address || 'Verified Shop'}
-                    </p>
+          <div className="flex gap-4 md:gap-6 overflow-x-auto hide-scrollbar pb-4 snap-x">
+            {vendors.map((vendor, i) => {
+              const theme = getVendorCardTheme(vendor.id || i);
+              return (
+                <Link key={vendor.id} to={`/store/${vendor.id}`} className={`w-[172px] md:w-[215px] shrink-0 snap-start flex flex-col group rounded-3xl overflow-hidden shadow-sm border hover:shadow-md transition-all ${theme.cardBg}`}>
+                  <div className="w-full aspect-[4/3] relative overflow-hidden rounded-t-3xl bg-white/60 flex items-center justify-center">
+                    {vendor.store_image ? (
+                      <img
+                        src={vendor.store_image}
+                        alt={vendor.business_name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                    ) : (
+                      <VendorCartoonAvatar index={vendor.id || i} size="lg" />
+                    )}
                   </div>
-                </div>
-              </Link>
-            );
-          })}
+                  <div className="p-3 flex items-center gap-2.5">
+                    <VendorCartoonAvatar index={vendor.id || i} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <h4 className="font-extrabold text-gray-900 text-xs sm:text-sm truncate">{vendor.business_name || vendor.store_name || 'Vendor Shop'}</h4>
+                      <p className="mt-0.5 text-[10px] text-gray-600 truncate">
+                        {vendor.address || 'Verified Shop'}
+                      </p>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
         </div>
-      </div>
       )}
 
       {/* 2. Categories Ribbon with Separate Women & Men Toggle + Shop by Budget */}
@@ -430,22 +430,20 @@ export function HomePage() {
               <button
                 type="button"
                 onClick={() => setSelectedGender('Women')}
-                className={`flex-1 sm:flex-initial sm:min-w-[140px] py-2.5 px-5 rounded-2xl text-sm font-bold border transition-all ${
-                  selectedGender === 'Women'
-                    ? 'bg-pink-600 text-white border-pink-600 shadow-sm'
-                    : 'bg-pink-50/70 text-pink-900 border-pink-200 hover:bg-pink-100'
-                }`}
+                className={`flex-1 sm:flex-initial sm:min-w-[140px] py-2.5 px-5 rounded-2xl text-sm font-bold border transition-all ${selectedGender === 'Women'
+                  ? 'bg-pink-600 text-white border-pink-600 shadow-sm'
+                  : 'bg-pink-50/70 text-pink-900 border-pink-200 hover:bg-pink-100'
+                  }`}
               >
                 ♀ Women
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedGender('Men')}
-                className={`flex-1 sm:flex-initial sm:min-w-[140px] py-2.5 px-5 rounded-2xl text-sm font-bold border transition-all ${
-                  selectedGender === 'Men'
-                    ? 'bg-[#012980] text-white border-[#012980] shadow-sm'
-                    : 'bg-blue-50/70 text-[#012980] border-blue-200 hover:bg-blue-100'
-                }`}
+                className={`flex-1 sm:flex-initial sm:min-w-[140px] py-2.5 px-5 rounded-2xl text-sm font-bold border transition-all ${selectedGender === 'Men'
+                  ? 'bg-[#012980] text-white border-[#012980] shadow-sm'
+                  : 'bg-blue-50/70 text-[#012980] border-blue-200 hover:bg-blue-100'
+                  }`}
               >
                 ♂ Men
               </button>
@@ -482,6 +480,25 @@ export function HomePage() {
                     </Link>
                   );
                 })}
+              </div>
+            </div>
+
+            {/* Shop by Price (Gender-based) */}
+            <div>
+              <h4 className="text-lg font-bold text-gray-900 font-serif mb-0.5">
+                {selectedGender}&apos;s Shop by Price
+              </h4>
+              <p className="text-xs text-gray-500 mb-3">Find your style within your budget.</p>
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                {budgetTiers.map(tier => (
+                  <Link
+                    key={tier.id}
+                    to={`/category/all?gender=${selectedGender}&price=${tier.id}`}
+                    className={`rounded-2xl border p-3 text-center flex flex-col items-center justify-center min-h-[72px] hover:shadow-sm transition-shadow ${tier.bg}`}
+                  >
+                    <span className="text-xs font-extrabold whitespace-pre-line leading-snug">{tier.label}</span>
+                  </Link>
+                ))}
               </div>
             </div>
           </div>
@@ -576,11 +593,10 @@ export function HomePage() {
                     key={g}
                     type="button"
                     onClick={() => setSelectedGender(g)}
-                    className={`px-3.5 py-1 rounded-full text-xs font-bold border transition ${
-                      selectedGender === g
-                        ? 'bg-[#012980] text-white border-[#012980]'
-                        : 'bg-white text-gray-700 border-gray-200 hover:border-[#012980]/50'
-                    }`}
+                    className={`px-3.5 py-1 rounded-full text-xs font-bold border transition ${selectedGender === g
+                      ? 'bg-[#012980] text-white border-[#012980]'
+                      : 'bg-white text-gray-700 border-gray-200 hover:border-[#012980]/50'
+                      }`}
                   >
                     {g}
                   </button>
@@ -590,10 +606,10 @@ export function HomePage() {
 
             {(() => {
               const genderFilteredBanners = collectionBanners.filter(col => {
-                if (col.type === 'collection_men') return selectedGender === 'Men';
-                if (col.type === 'collection_women') return selectedGender === 'Women';
-                const g = String(col.gender || '').toLowerCase();
-                return !g || g === 'all' || g === selectedGender.toLowerCase();
+                if (selectedGender === 'Men') {
+                  return col.type === 'collection_men' || String(col.gender || '').toLowerCase() === 'men';
+                }
+                return col.type === 'collection_women' || String(col.gender || '').toLowerCase() === 'women';
               });
               const defaultWomenCols = [
                 { id: 'w1', title: "Wedding Wear", image_url: "https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=800&q=80", link_url: "/collection/Wedding%20Wear?gender=Women" },
@@ -614,32 +630,22 @@ export function HomePage() {
               return (
                 <div className="grid grid-cols-2 gap-4">
                   {colsToShow.map((col, idx) => {
-                    const targetUrl = (col.link_url || '').trim();
-                    const inner = (
-                      <>
-                        <img src={col.image_url} alt={col.title || 'Collection'} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-                        {(col.title || targetUrl) && (
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4 md:p-6">
-                            {col.title && <h4 className="text-white font-serif font-bold text-lg md:text-xl leading-tight">{col.title}</h4>}
-                            {targetUrl && (
-                              <div className="mt-3 inline-flex">
-                                <span className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-brand-navy text-white text-[11px] font-black uppercase tracking-wider rounded-full shadow-lg group-hover:bg-blue-600 transition-all">
-                                  Shop now <span className="group-hover:translate-x-1 transition-transform text-sm leading-none">→</span>
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </>
-                    );
-                    return targetUrl ? (
+                    const fallbackColUrl = col.title
+                      ? `/collection/${encodeURIComponent(col.title)}?gender=${selectedGender}`
+                      : `/category/all?gender=${selectedGender}`;
+                    const targetUrl = (col.link_url || '').trim() || fallbackColUrl;
+                    return (
                       <Link key={col.id || idx} to={targetUrl} className="relative group overflow-hidden rounded-[2rem] aspect-[3/4] bg-gray-100 block">
-                        {inner}
+                        <img src={col.image_url} alt={col.title || 'Collection'} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4 md:p-6">
+                          {col.title && <h4 className="text-white font-serif font-bold text-lg md:text-xl leading-tight">{col.title}</h4>}
+                          <div className="mt-3 inline-flex">
+                            <span className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-brand-navy text-white text-[11px] font-black uppercase tracking-wider rounded-full shadow-lg group-hover:bg-blue-600 transition-all">
+                              Shop now <span className="group-hover:translate-x-1 transition-transform text-sm leading-none">→</span>
+                            </span>
+                          </div>
+                        </div>
                       </Link>
-                    ) : (
-                      <div key={col.id || idx} className="relative group overflow-hidden rounded-[2rem] aspect-[3/4] bg-gray-100">
-                        {inner}
-                      </div>
                     );
                   })}
                 </div>
@@ -668,32 +674,40 @@ export function HomePage() {
             );
           })}
 
-          {/* Bottom Features Block (Authentic Products, Top Vendors, etc) */}
+          {/* Bottom Features Block (Modern Icons) */}
           <div className="bg-white py-6 px-4 md:p-8 rounded-2xl mt-0 mb-0 shadow-sm border border-gray-100">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8 divide-x-0 md:divide-x divide-gray-100">
               <div className="flex flex-col md:flex-row items-center md:items-start gap-4 px-4 text-center md:text-left">
-                <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center text-amber-600 text-2xl border border-amber-100">✨</div>
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-100 flex items-center justify-center text-amber-600 border border-amber-200/60 shadow-2xs shrink-0">
+                  <Sparkles className="w-6 h-6" />
+                </div>
                 <div>
                   <h4 className="text-gray-900 font-semibold">100% Authentic</h4>
                   <p className="text-gray-500 text-xs md:text-sm">Handpicked collections</p>
                 </div>
               </div>
               <Link to="/stores" className="flex flex-col md:flex-row items-center md:items-start gap-4 px-4 text-center md:text-left hover:opacity-85 transition-opacity">
-                <div className="w-12 h-12 rounded-full bg-brand-navy/10 flex items-center justify-center text-brand-navy text-2xl border border-brand-navy/20">🏪</div>
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center text-[#012980] border border-blue-200/60 shadow-2xs shrink-0">
+                  <Store className="w-6 h-6" />
+                </div>
                 <div>
                   <h4 className="text-gray-900 font-semibold">Top Vendors</h4>
                   <p className="text-gray-500 text-xs md:text-sm">Trusted local shops</p>
                 </div>
               </Link>
               <div className="flex flex-col md:flex-row items-center md:items-start gap-4 px-4 text-center md:text-left">
-                <div className="w-12 h-12 rounded-full bg-green-50 flex items-center justify-center text-green-500 text-2xl border border-green-100">🔒</div>
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-50 to-green-100 flex items-center justify-center text-emerald-600 border border-emerald-200/60 shadow-2xs shrink-0">
+                  <ShieldCheck className="w-6 h-6" />
+                </div>
                 <div>
                   <h4 className="text-gray-900 font-semibold">Secure Payments</h4>
                   <p className="text-gray-500 text-xs md:text-sm">100% secure checkout</p>
                 </div>
               </div>
               <div className="flex flex-col md:flex-row items-center md:items-start gap-4 px-4 text-center md:text-left">
-                <div className="w-12 h-12 rounded-full bg-yellow-50 flex items-center justify-center text-yellow-500 text-2xl border border-yellow-100">🏆</div>
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-50 to-pink-100 flex items-center justify-center text-purple-700 border border-purple-200/60 shadow-2xs shrink-0">
+                  <Award className="w-6 h-6" />
+                </div>
                 <div>
                   <h4 className="text-gray-900 font-semibold">Best Prices</h4>
                   <p className="text-gray-500 text-xs md:text-sm">Guaranteed deals</p>

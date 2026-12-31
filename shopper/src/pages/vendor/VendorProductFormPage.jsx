@@ -16,15 +16,6 @@ const STEPS = [
   { id: 5, label: 'Review', icon: CheckCircle2 },
 ];
 
-const WEAR_TYPE_OPTIONS = [
-  'Top Outer Wear',
-  'Ethnic Wear',
-  'Bottom Wear',
-  'Full Body / Dress',
-  'Footwear',
-  'Accessories',
-];
-
 const RETURN_DAY_PRESETS = [
   { days: 0, label: 'No Return (Sensitive Item)', badge: '0 Days' },
   { days: 3, label: '3 Days Return', badge: '3 Days' },
@@ -63,7 +54,7 @@ export function VendorProductFormPage() {
 
   const [form, setForm] = useState({
     gender: 'Women',
-    wear_type: 'Top Outer Wear',
+    wear_type: '',
     category: '',
     subcategory: '',
     type: '',
@@ -186,13 +177,17 @@ export function VendorProductFormPage() {
 
   const filteredCategories = useMemo(() => {
     const byGender = categories.filter((c) => !c.gender || String(c.gender).toLowerCase() === form.gender.toLowerCase());
-    return byGender.length > 0 ? byGender : categories;
-  }, [categories, form.gender]);
+    const base = byGender.length > 0 ? byGender : categories;
+    if (!form.wear_type) return base;
+    const byWear = base.filter((c) => String(c.wear_type || '').trim().toLowerCase() === form.wear_type.trim().toLowerCase());
+    return byWear.length > 0 ? byWear : base;
+  }, [categories, form.gender, form.wear_type]);
 
   const wearTypeOptions = useMemo(() => {
-    const fromCats = categories.map((c) => String(c.wear_type || '').trim()).filter(Boolean);
-    return Array.from(new Set([...WEAR_TYPE_OPTIONS, ...fromCats]));
-  }, [categories]);
+    const byGender = categories.filter((c) => !c.gender || String(c.gender).toLowerCase() === form.gender.toLowerCase());
+    const pool = byGender.length > 0 ? byGender : categories;
+    return Array.from(new Set(pool.map((c) => String(c.wear_type || '').trim()).filter(Boolean)));
+  }, [categories, form.gender]);
 
   const subcategoryOptions = useMemo(() => parseArr(selectedCategoryObj?.subcategories).map((s) => (typeof s === 'string' ? s : s?.name)).filter(Boolean), [selectedCategoryObj]);
   const typeOptions = useMemo(() => {
@@ -327,14 +322,34 @@ export function VendorProductFormPage() {
 
   const validateStep = (targetStep) => {
     if (targetStep === 1) {
+      if (!form.wear_type.trim()) {
+        toast.error('Please select a Wear Type');
+        return false;
+      }
       if (!form.category.trim()) {
         toast.error('Please select a Category');
+        return false;
+      }
+      if (subcategoryOptions.length > 0 && !form.subcategory.trim()) {
+        toast.error('Please select a Subcategory (Fabric)');
+        return false;
+      }
+      if (typeOptions.length > 0 && !form.type.trim()) {
+        toast.error('Please select a Type (Style / Design)');
+        return false;
+      }
+      if (collectionOptions.length > 0 && !form.collection.trim()) {
+        toast.error('Please select a Collection (Occasion)');
         return false;
       }
     }
     if (targetStep === 2) {
       if (!form.name.trim()) {
         toast.error('Please enter Product Name');
+        return false;
+      }
+      if (!form.short_description.trim()) {
+        toast.error('Please enter Short Summary');
         return false;
       }
     }
@@ -560,27 +575,21 @@ export function VendorProductFormPage() {
               <div>
                 <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Wear Type *</label>
                 <select
-                  value={wearTypeOptions.includes(form.wear_type) ? form.wear_type : '__other__'}
+                  value={form.wear_type}
                   onChange={(e) => {
-                    const v = e.target.value;
-                    setField('wear_type', v === '__other__' ? '' : v);
+                    setField('wear_type', e.target.value);
+                    setField('category', '');
+                    setField('subcategory', '');
+                    setField('type', '');
+                    setField('collection', '');
                   }}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold"
                 >
+                  <option value="">{wearTypeOptions.length > 0 ? 'Select Wear Type' : 'No Wear Types added by Admin'}</option>
                   {wearTypeOptions.map((w) => (
                     <option key={w} value={w}>{w}</option>
                   ))}
-                  <option value="__other__">Other (Type your own)</option>
                 </select>
-                {!wearTypeOptions.includes(form.wear_type) && (
-                  <input
-                    type="text"
-                    value={form.wear_type}
-                    onChange={(e) => setField('wear_type', e.target.value)}
-                    placeholder="Type your wear type (e.g. Winter Wear, Sleepwear)"
-                    className="mt-2 w-full px-3.5 py-2 rounded-xl border border-purple-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/30"
-                  />
-                )}
               </div>
 
               <div>
@@ -588,7 +597,10 @@ export function VendorProductFormPage() {
                 <select
                   value={form.category}
                   onChange={(e) => {
-                    setField('category', e.target.value);
+                    const catName = e.target.value;
+                    const catObj = categories.find((c) => c.name === catName);
+                    setField('category', catName);
+                    if (catObj?.wear_type && !form.wear_type) setField('wear_type', catObj.wear_type);
                     setField('subcategory', '');
                     setField('type', '');
                     setField('collection', '');
@@ -603,66 +615,39 @@ export function VendorProductFormPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Subcategory (Fabric)</label>
-                {subcategoryOptions.length > 0 ? (
-                  <select
-                    value={form.subcategory}
-                    onChange={(e) => setField('subcategory', e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold"
-                  >
-                    <option value="">Select Fabric / Subcategory</option>
-                    {subcategoryOptions.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                ) : (
-                  <input
-                    value={form.subcategory}
-                    onChange={(e) => setField('subcategory', e.target.value)}
-                    placeholder="e.g. Silk, Cotton"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm"
-                  />
-                )}
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Subcategory (Fabric) *</label>
+                <select
+                  value={form.subcategory}
+                  onChange={(e) => setField('subcategory', e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold"
+                >
+                  <option value="">{subcategoryOptions.length > 0 ? 'Select Fabric / Subcategory' : 'No options added by Admin'}</option>
+                  {subcategoryOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Type (Style / Design)</label>
-                {typeOptions.length > 0 ? (
-                  <select
-                    value={form.type}
-                    onChange={(e) => setField('type', e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold"
-                  >
-                    <option value="">Select Type / Style</option>
-                    {typeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                ) : (
-                  <input
-                    value={form.type}
-                    onChange={(e) => setField('type', e.target.value)}
-                    placeholder="e.g. A-Line, Banarasi"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm"
-                  />
-                )}
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Type (Style / Design) *</label>
+                <select
+                  value={form.type}
+                  onChange={(e) => setField('type', e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold"
+                >
+                  <option value="">{typeOptions.length > 0 ? 'Select Type / Style' : 'No options added by Admin'}</option>
+                  {typeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Collection (Occasion)</label>
-                {collectionOptions.length > 0 ? (
-                  <select
-                    value={form.collection}
-                    onChange={(e) => setField('collection', e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold"
-                  >
-                    <option value="">Select Collection</option>
-                    {collectionOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                ) : (
-                  <input
-                    value={form.collection}
-                    onChange={(e) => setField('collection', e.target.value)}
-                    placeholder="e.g. Party Wear, Wedding Wear, Festive Wear"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm"
-                  />
-                )}
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Collection (Occasion) *</label>
+                <select
+                  value={form.collection}
+                  onChange={(e) => setField('collection', e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold"
+                >
+                  <option value="">{collectionOptions.length > 0 ? 'Select Collection' : 'No options added by Admin'}</option>
+                  {collectionOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
               </div>
             </div>
           </div>
@@ -682,7 +667,7 @@ export function VendorProductFormPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Short Summary</label>
+              <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Short Summary *</label>
               <input
                 value={form.short_description}
                 onChange={(e) => setField('short_description', e.target.value)}
@@ -690,15 +675,17 @@ export function VendorProductFormPage() {
                 className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-sm"
               />
             </div>
-            <div>
-              <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Remarks (e.g. 1 Meter, 2 Meter, Blouse Piece)</label>
-              <input
-                value={form.remarks}
-                onChange={(e) => setField('remarks', e.target.value)}
-                placeholder="e.g. 1 Meter, 2 Meter, Unstitched 0.8m Blouse"
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-sm"
-              />
-            </div>
+            {sizeConfig.input_type === 'free' && (
+              <div>
+                <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Remarks (Optional — e.g. 1 Meter, 2 Meter, Blouse Piece)</label>
+                <input
+                  value={form.remarks}
+                  onChange={(e) => setField('remarks', e.target.value)}
+                  placeholder="e.g. 1 Meter, 2 Meter, Unstitched 0.8m Blouse"
+                  className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-sm"
+                />
+              </div>
+            )}
             <div>
               <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Product Description (Optional)</label>
               <textarea

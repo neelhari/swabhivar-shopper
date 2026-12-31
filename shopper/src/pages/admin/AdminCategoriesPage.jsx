@@ -380,24 +380,27 @@ export function AdminCategoriesPage() {
                   {/* Category Image + Customer/Vendor Size Charts */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                     <div className="p-2.5 bg-white rounded-xl border border-gray-200">
-                      <label className="text-[11px] font-bold text-gray-700 block mb-1">Category Image</label>
-                      {formData.image_url && <img src={formData.image_url} alt="" className="w-full h-16 object-cover rounded-lg mb-1.5" />}
+                      <label className="text-[11px] font-bold text-gray-700 block mb-0.5">Category Image</label>
+                      <span className="text-[10px] text-gray-400 block mb-1.5">Size: 400×400 px</span>
+                      {formData.image_url && <img src={formData.image_url} alt="" className="w-20 h-20 object-contain rounded-lg mb-1.5 border border-gray-100 bg-gray-50" />}
                       <label className="inline-flex items-center gap-1 text-xs font-bold text-[#6d28d9] cursor-pointer">
                         <Upload className="w-3.5 h-3.5" /> {uploading ? "Uploading..." : "Upload Image"}
                         <input type="file" accept="image/*" onChange={(e) => handleFieldImageUpload(e, "image_url")} className="hidden" />
                       </label>
                     </div>
                     <div className="p-2.5 bg-white rounded-xl border border-gray-200">
-                      <label className="text-[11px] font-bold text-gray-700 block mb-1">Customer Size Chart</label>
-                      {formData.customer_size_chart_url && <img src={formData.customer_size_chart_url} alt="" className="w-full h-16 object-contain rounded-lg mb-1.5" />}
+                      <label className="text-[11px] font-bold text-gray-700 block mb-0.5">Customer Size Chart</label>
+                      <span className="text-[10px] text-gray-400 block mb-1.5">Size: 800×800 px</span>
+                      {formData.customer_size_chart_url && <img src={formData.customer_size_chart_url} alt="" className="w-20 h-20 object-contain rounded-lg mb-1.5 border border-gray-100 bg-gray-50" />}
                       <label className="inline-flex items-center gap-1 text-xs font-bold text-[#6d28d9] cursor-pointer">
                         <Upload className="w-3.5 h-3.5" /> Upload Chart
                         <input type="file" accept="image/*" onChange={(e) => handleFieldImageUpload(e, "customer_size_chart_url")} className="hidden" />
                       </label>
                     </div>
                     <div className="p-2.5 bg-white rounded-xl border border-gray-200">
-                      <label className="text-[11px] font-bold text-gray-700 block mb-1">Vendor Size Chart</label>
-                      {formData.vendor_size_chart_url && <img src={formData.vendor_size_chart_url} alt="" className="w-full h-16 object-contain rounded-lg mb-1.5" />}
+                      <label className="text-[11px] font-bold text-gray-700 block mb-0.5">Vendor Size Chart</label>
+                      <span className="text-[10px] text-gray-400 block mb-1.5">Size: 800×800 px</span>
+                      {formData.vendor_size_chart_url && <img src={formData.vendor_size_chart_url} alt="" className="w-20 h-20 object-contain rounded-lg mb-1.5 border border-gray-100 bg-gray-50" />}
                       <label className="inline-flex items-center gap-1 text-xs font-bold text-[#6d28d9] cursor-pointer">
                         <Upload className="w-3.5 h-3.5" /> Upload Chart
                         <input type="file" accept="image/*" onChange={(e) => handleFieldImageUpload(e, "vendor_size_chart_url")} className="hidden" />

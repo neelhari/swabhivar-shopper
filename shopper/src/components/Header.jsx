@@ -494,192 +494,97 @@ export function Header({ variant = 'default', title, showShare = false }) {
               onClick={() => setMenuOpen(false)}
             />
 
-            {/* Drawer */}
+            {/* Drawer — Clean Light Design */}
             <motion.div
               initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-              className="fixed top-0 right-0 bottom-0 w-[82vw] max-w-[320px] bg-[#011a14] z-[201] flex flex-col overflow-hidden"
-              style={{ boxShadow: '-8px 0 40px rgba(0,0,0,0.5)' }}
+              className="fixed top-0 right-0 bottom-0 w-[82vw] max-w-[320px] bg-white z-[201] flex flex-col overflow-hidden shadow-2xl border-l border-gray-100"
             >
-              {/* Top green accent bar */}
-              <div className="h-1 w-full bg-gradient-to-r from-[#012980] via-brand-navy to-yellow-400" />
+              <div className="h-1 w-full bg-gradient-to-r from-[#012980] via-blue-600 to-[#e85d2c]" />
 
               {/* Header */}
-              <div className="flex items-center justify-between px-5 pt-8 pb-5 border-b border-white/[0.07]">
+              <div className="flex items-center justify-between px-5 pt-6 pb-4 border-b border-gray-100 bg-gray-50/50">
                 <div>
-                  <p className="text-white font-extrabold text-xl tracking-widest" style={{ fontFamily: 'Georgia, serif' }}>
-                    SWABHIVAR
-                  </p>
-                  <p className="text-[#f36b21] text-[9px] font-bold tracking-[0.22em] uppercase mt-0.5">
-                    Your Choice, From Anywhere.
-                  </p>
+                  <img src={logo} alt="Swabhivar Shopper" className="h-11 w-auto object-contain" />
                 </div>
                 <button onClick={() => setMenuOpen(false)}
-                  className="w-9 h-9 rounded-full bg-white/[0.07] border border-white/10 flex items-center justify-center hover:bg-white/15 transition-colors">
-                  <X className="w-4.5 h-4.5 text-white" />
+                  className="w-9 h-9 rounded-full bg-white border border-gray-200 flex items-center justify-center hover:bg-gray-100 transition-colors">
+                  <X className="w-4.5 h-4.5 text-gray-700" />
                 </button>
               </div>
 
-              {/* User section */}
-              <div className="px-5 py-4 border-b border-white/[0.07]">
-                {token && user ? (
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-navy to-yellow-400 flex items-center justify-center shadow-lg shadow-brand-navy/30">
-                      <span className="text-white font-black text-lg">{user.name?.[0]?.toUpperCase() || 'U'}</span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-white font-bold text-[15px] truncate">{user.name}</p>
-                      <p className="text-white/40 text-xs truncate">{user.email}</p>
-                    </div>
-                    <button onClick={() => { navigate('/profile'); setMenuOpen(false); }}
-                      className="w-8 h-8 rounded-xl bg-white/[0.07] flex items-center justify-center border border-white/10 hover:bg-white/15 transition-colors">
-                      <ChevronRight className="w-4 h-4 text-white/60" />
+              {/* Scrollable Categories + Quick Links */}
+              <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+                {/* Categories */}
+                <div>
+                  <p className="text-[11px] font-extrabold text-gray-400 tracking-[0.15em] uppercase mb-2.5 px-1">Categories</p>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      onClick={() => { navigate('/category/all?gender=Women'); setMenuOpen(false); }}
+                      className="flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-br from-pink-50 to-rose-100/70 border border-pink-200 text-left transition-all hover:shadow-xs"
+                    >
+                      <div>
+                        <span className="text-pink-600 text-xs font-bold block mb-0.5">♀</span>
+                        <span className="text-gray-900 font-extrabold text-xs leading-tight block">Women&apos;s<br />Fashion</span>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-pink-600 shrink-0" />
+                    </button>
+                    <button
+                      onClick={() => { navigate('/category/all?gender=Men'); setMenuOpen(false); }}
+                      className="flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100/70 border border-blue-200 text-left transition-all hover:shadow-xs"
+                    >
+                      <div>
+                        <span className="text-[#012980] text-xs font-bold block mb-0.5">♂</span>
+                        <span className="text-gray-900 font-extrabold text-xs leading-tight block">Men&apos;s<br />Fashion</span>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-[#012980] shrink-0" />
                     </button>
                   </div>
+                </div>
+
+                {/* Quick Navigation */}
+                <div className="space-y-1">
+                  <p className="text-[11px] font-extrabold text-gray-400 tracking-[0.15em] uppercase mb-2 px-1">Menu</p>
+                  {[
+                    { icon: <Home className="w-4 h-4 text-[#012980]" />, label: 'Home', path: '/' },
+                    { icon: <ShoppingBag className="w-4 h-4 text-purple-600" />, label: 'Shop All', path: '/category/all' },
+                    { icon: <Tag className="w-4 h-4 text-orange-500" />, label: 'Offers & Deals', path: '/offers' },
+                    { icon: <Package className="w-4 h-4 text-blue-600" />, label: 'My Orders', path: '/my-orders' },
+                    { icon: <Heart className="w-4 h-4 text-rose-500" />, label: 'Wishlist', path: '/wishlist' },
+                    { icon: <ShoppingCart className="w-4 h-4 text-emerald-600" />, label: 'Cart', path: '/cart' },
+                    { icon: <User className="w-4 h-4 text-gray-700" />, label: 'Account', path: token ? '/profile' : '/login' },
+                  ].map(item => (
+                    <button key={item.path} onClick={() => { navigate(item.path); setMenuOpen(false); }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 text-left transition-colors">
+                      <div className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center shrink-0">{item.icon}</div>
+                      <span className="text-gray-800 font-bold text-sm flex-1">{item.label}</span>
+                      <ChevronRight className="w-4 h-4 text-gray-300" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="border-t border-gray-100 px-4 py-4 bg-gray-50/60">
+                {token ? (
+                  <button onClick={() => { handleLogout(); setMenuOpen(false); }}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-600 font-bold text-xs hover:bg-red-100 transition-colors mb-3">
+                    <LogOut className="w-4 h-4" /> Sign Out
+                  </button>
                 ) : (
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 mb-3">
                     <button onClick={() => { navigate('/login'); setMenuOpen(false); }}
-                      className="flex-1 bg-gradient-to-r from-brand-navy to-yellow-400 text-white font-bold py-2.5 rounded-xl text-sm shadow-md hover:shadow-brand-navy/40 hover:opacity-90 transition-all">
+                      className="flex-1 bg-[#012980] text-white font-bold py-2.5 rounded-xl text-xs">
                       Login
                     </button>
                     <button onClick={() => { navigate('/signup'); setMenuOpen(false); }}
-                      className="flex-1 border border-white/15 text-white font-semibold py-2.5 rounded-xl text-sm hover:bg-white/8 transition-colors">
+                      className="flex-1 border border-gray-200 bg-white text-gray-800 font-bold py-2.5 rounded-xl text-xs">
                       Sign Up
                     </button>
                   </div>
                 )}
-              </div>
-
-              {/* Scrollable nav */}
-              <div className="flex-1 overflow-y-auto px-3 py-3">
-
-                {/* Main nav */}
-                <p className="text-white/30 text-[9px] font-black tracking-[0.2em] uppercase mb-2 px-3">Menu</p>
-                {[
-                  { icon: <Home className="w-4.5 h-4.5" />, label: 'Home', path: '/', color: 'text-white' },
-                  { icon: <ShoppingBag className="w-4.5 h-4.5" />, label: 'Shop All', path: '/category/all', color: 'text-purple-400' },
-                  { id: 'offers', icon: <Zap className="w-4.5 h-4.5 fill-current" />, label: 'Offers & Deals', color: 'text-yellow-400', isAccordion: true },
-                  { icon: <Package className="w-4.5 h-4.5" />, label: 'My Orders', path: '/my-orders', color: 'text-blue-400', badge: null },
-                  { icon: <Heart className="w-4.5 h-4.5" />, label: 'Wishlist', path: '/wishlist', color: 'text-red-400', badge: wishlistCount > 0 ? wishlistCount : null },
-                  { icon: <ShoppingCart className="w-4.5 h-4.5" />, label: 'Cart', path: '/cart', color: 'text-green-400', badge: cartCount > 0 ? cartCount : null },
-                  { icon: <MapPin className="w-4.5 h-4.5" />, label: 'My Addresses', path: token ? '/my-addresses' : '/login', color: 'text-indigo-400' },
-                  { icon: <User className="w-4.5 h-4.5" />, label: 'My Profile', path: token ? '/profile' : '/login', color: 'text-brand-navy' },
-                ].map(item => {
-                  if (item.isAccordion && item.id === 'offers') {
-                    return (
-                      <div key={item.id} className="mb-0.5">
-                        <button 
-                          onClick={() => setMobileOffersOpen(!mobileOffersOpen)}
-                          className="w-full flex items-center gap-3.5 px-3 py-3 rounded-xl hover:bg-white/[0.06] transition-colors text-left group">
-                          <div className={`w-8 h-8 rounded-xl bg-white/[0.07] flex items-center justify-center shrink-0 group-hover:bg-white/[0.12] transition-colors ${item.color}`}>
-                            {item.icon}
-                          </div>
-                          <span className="text-white/85 font-semibold text-[14px] group-hover:text-white transition-colors flex-1">{item.label}</span>
-                          <ChevronDown className={`w-3.5 h-3.5 text-white/20 group-hover:text-white/40 transition-transform ${mobileOffersOpen ? 'rotate-180' : ''}`} />
-                        </button>
-                        <AnimatePresence>
-                          {mobileOffersOpen && (
-                            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                              <div className="ml-7 border-l border-white/10 pl-3 py-2 space-y-1 mt-1 mb-2">
-                                <button onClick={() => { navigate('/offers'); setMenuOpen(false); }} className="w-full flex items-center gap-2 py-2.5 px-3 rounded-lg hover:bg-white/5 text-left text-sm font-bold text-brand-navy transition-colors">
-                                  <Tag className="w-4 h-4" /> View All Offers
-                                </button>
-                                {offers.filter(o => o.offer_type === 'offer' || !o.code).slice(0, 6).map(offer => (
-                                  <button key={offer.id} onClick={() => { navigate(`/offers?id=${offer.id}`); setMenuOpen(false); }} className="w-full flex items-center justify-between py-2 px-3 rounded-lg hover:bg-white/5 text-left transition-colors">
-                                    <span className="text-[13px] font-medium text-white/70 truncate">{offer.name}</span>
-                                    <span className="text-[11px] font-bold text-brand-navy ml-2 shrink-0">
-                                      {offer.discount_type === 'flat' ? `₹${offer.discount_percent}` : `${offer.discount_percent}%`} OFF
-                                    </span>
-                                  </button>
-                                ))}
-                                <button onClick={() => { navigate('/all-coupons'); setMenuOpen(false); }} className="w-full flex items-center gap-2 py-2.5 px-3 rounded-lg hover:bg-white/5 text-left text-sm font-bold text-yellow-400 transition-colors mt-2 border-t border-white/10 pt-3">
-                                  <Ticket className="w-4 h-4" /> All Coupons Available
-                                </button>
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <button key={item.path}
-                      onClick={() => { navigate(item.path); setMenuOpen(false); }}
-                      className="w-full flex items-center gap-3.5 px-3 py-3 rounded-xl hover:bg-white/[0.06] transition-colors text-left group mb-0.5">
-                      <div className={`w-8 h-8 rounded-xl bg-white/[0.07] flex items-center justify-center shrink-0 group-hover:bg-white/[0.12] transition-colors ${item.color}`}>
-                        {item.icon}
-                      </div>
-                      <span className="text-white/85 font-semibold text-[14px] group-hover:text-white transition-colors flex-1">{item.label}</span>
-                      {item.badge && (
-                        <span className="bg-brand-navy text-white text-[10px] font-black px-1.5 py-0.5 rounded-full min-w-[18px] text-center">{item.badge}</span>
-                      )}
-                      <ChevronRight className="w-3.5 h-3.5 text-white/20 group-hover:text-white/40 transition-colors" />
-                    </button>
-                  );
-                })}
-
-                {/* Categories: Women's Fashion & Men's Fashion Cards */}
-                <div className="mt-4 px-1">
-                  <p className="text-white/40 text-[10px] font-black tracking-[0.2em] uppercase mb-2.5 px-2">Categories</p>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      onClick={() => { navigate('/category/all?gender=Women'); setMenuOpen(false); }}
-                      className="flex items-center justify-between p-3 rounded-2xl bg-gradient-to-br from-pink-500/20 to-rose-500/10 border border-pink-400/25 hover:border-pink-400/50 text-left transition-all"
-                    >
-                      <div>
-                        <span className="text-pink-300 text-xs block mb-0.5">♀</span>
-                        <span className="text-white font-bold text-xs leading-tight block">Women&apos;s<br />Fashion</span>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-white/60 shrink-0" />
-                    </button>
-                    <button
-                      onClick={() => { navigate('/category/all?gender=Men'); setMenuOpen(false); }}
-                      className="flex items-center justify-between p-3 rounded-2xl bg-gradient-to-br from-blue-500/20 to-indigo-500/10 border border-blue-400/25 hover:border-blue-400/50 text-left transition-all"
-                    >
-                      <div>
-                        <span className="text-blue-300 text-xs block mb-0.5">♂</span>
-                        <span className="text-white font-bold text-xs leading-tight block">Men&apos;s<br />Fashion</span>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-white/60 shrink-0" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Info links */}
-                <p className="text-white/30 text-[9px] font-black tracking-[0.2em] uppercase mt-4 mb-2 px-3">Info</p>
-                {[
-                  { icon: <Info className="w-4 h-4" />, label: 'About Us', path: '/about' },
-                  { icon: <Phone className="w-4 h-4" />, label: 'Contact Us', path: '/contact' },
-                  { icon: <HelpCircle className="w-4 h-4" />, label: 'FAQs', path: '/faqs' },
-                  { icon: <Lock className="w-4 h-4" />, label: 'Privacy Policy', path: '/privacy-policy' },
-                  { icon: <FileText className="w-4 h-4" />, label: 'Terms & Conditions', path: '/terms' },
-                  { icon: <RefreshCcw className="w-4 h-4" />, label: 'Returns Policy', path: '/returns-policy' },
-                ].map(item => (
-                  <button key={item.path}
-                    onClick={() => { navigate(item.path); setMenuOpen(false); }}
-                    className="w-full flex items-center gap-3.5 px-3 py-2.5 rounded-xl hover:bg-white/[0.06] transition-colors text-left group mb-0.5">
-                    <div className="w-8 h-8 rounded-xl bg-white/[0.07] flex items-center justify-center shrink-0 text-white/40 group-hover:bg-white/[0.12] group-hover:text-white/70 transition-colors">
-                      {item.icon}
-                    </div>
-                    <span className="text-white/50 font-medium text-[13px] group-hover:text-white/80 transition-colors">{item.label}</span>
-                    <ChevronRight className="w-3.5 h-3.5 text-white/15 ml-auto group-hover:text-white/30 transition-colors" />
-                  </button>
-                ))}
-
-                <div className="h-4" />
-              </div>
-
-              {/* Footer: logout + tagline */}
-              <div className="border-t border-white/[0.07] px-4 py-4">
-                {token ? (
-                  <button onClick={() => { handleLogout(); setMenuOpen(false); }}
-                    className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-red-500/10 border border-red-500/15 text-red-400 font-semibold text-[14px] hover:bg-red-500/20 transition-colors mb-3">
-                    <LogOut className="w-4 h-4" /> Sign Out
-                  </button>
-                ) : null}
-                <p className="text-white/60 text-[11px] text-center font-medium">
-                  © 2026 SWABHIVAR Shopper | Crafted with 💛
+                <p className="text-gray-700 text-xs text-center font-extrabold">
+                  Swabhivar Shopper • Crafted with ❤️
                 </p>
               </div>
             </motion.div>

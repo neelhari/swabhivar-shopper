@@ -40,8 +40,11 @@ export const useCartStore = create(
         const existingQty = existingItem ? existingItem.qty : 0;
         const totalRequestedQty = existingQty + qty;
 
-        // Stock guard: clamp to available stock if known
-        const availableStock = product.stock !== undefined && product.stock !== null ? parseInt(product.stock, 10) : 999;
+        // Stock guard: check selected color/size variant stock first, then product total stock
+        const rawVarStock = variant?.stock !== undefined && variant?.stock !== null && variant?.stock !== '' ? parseInt(variant.stock, 10) : null;
+        const availableStock = rawVarStock !== null && !isNaN(rawVarStock)
+          ? rawVarStock
+          : (product.stock !== undefined && product.stock !== null ? parseInt(product.stock, 10) : 999);
         if (availableStock > 0 && totalRequestedQty > availableStock) {
           const maxAddable = Math.max(0, availableStock - existingQty);
           if (maxAddable === 0) {
@@ -101,9 +104,12 @@ export const useCartStore = create(
 
       if (!targetItem) return;
 
-      const availableStock = targetItem?.product?.stock !== undefined && targetItem?.product?.stock !== null
-        ? parseInt(targetItem.product.stock, 10)
-        : 999;
+      const rawVarStock = variant?.stock !== undefined && variant?.stock !== null && variant?.stock !== '' ? parseInt(variant.stock, 10) : null;
+      const availableStock = rawVarStock !== null && !isNaN(rawVarStock)
+        ? rawVarStock
+        : (targetItem?.product?.stock !== undefined && targetItem?.product?.stock !== null
+          ? parseInt(targetItem.product.stock, 10)
+          : 999);
 
       let newQty = parseInt(qty, 10);
       if (isNaN(newQty) || newQty <= 0) {

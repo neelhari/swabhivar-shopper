@@ -38,11 +38,14 @@ export function CategoryListingPage() {
   const [banners, setBanners] = useState([]);
 
   // Staged Filter States for Myntra-style Modal
+  const [stagedGender, setStagedGender] = useState('');
   const [stagedCat, setStagedCat] = useState('all');
   const [stagedSub, setStagedSub] = useState('');
+  const [stagedCollection, setStagedCollection] = useState('');
+  const [stagedType, setStagedType] = useState('');
   const [stagedPrice, setStagedPrice] = useState('');
   const [stagedSort, setStagedSort] = useState('featured');
-  const [activeFilterTab, setActiveFilterTab] = useState('categories'); // 'categories' | 'subcategories' | 'price' | 'sort'
+  const [activeFilterTab, setActiveFilterTab] = useState('gender'); // 'gender' | 'categories' | 'subcategories' | 'collections' | 'types' | 'price' | 'sort'
 
   useEffect(() => {
     api.get('/general/banners?type=category_banner')
@@ -193,10 +196,17 @@ export function CategoryListingPage() {
       }
 
       let matchGender = true;
-      if (genderQuery) {
-        const g = (p.gender || 'Any').toLowerCase();
-        const qg = genderQuery.toLowerCase();
-        matchGender = g === qg || g === 'any' || g === 'unisex';
+      const activeGender = genderQuery || (currentCat?.gender && currentCat.gender !== 'Any' ? currentCat.gender : '');
+      if (activeGender) {
+        const g = (p.gender || '').toLowerCase();
+        const qg = activeGender.toLowerCase();
+        if (qg === 'men') {
+          matchGender = g === 'men';
+        } else if (qg === 'women') {
+          matchGender = g === 'women' || g === 'any' || g === '';
+        } else {
+          matchGender = g === qg;
+        }
       }
 
       let matchCollection = true;
@@ -277,11 +287,14 @@ export function CategoryListingPage() {
 
   // Open Myntra-style mobile filters with current staged values
   const openMobileFiltersModal = () => {
+    setStagedGender(genderQuery || (currentCat?.gender && currentCat.gender !== 'Any' ? currentCat.gender : ''));
     setStagedCat(categoryId || 'all');
     setStagedSub(modelQuery || '');
+    setStagedCollection(collectionQuery || '');
+    setStagedType(typeQuery || '');
     setStagedPrice(priceQuery || '');
     setStagedSort(sortBy || 'featured');
-    setActiveFilterTab(categoryId !== 'all' ? 'subcategories' : 'categories');
+    setActiveFilterTab(genderQuery ? 'categories' : 'gender');
     setShowMobileFilters(true);
   };
 
@@ -303,21 +316,27 @@ export function CategoryListingPage() {
 
   const handleApplyFilters = () => {
     const newParams = {};
+    if (stagedGender) newParams.gender = stagedGender;
     if (stagedSub) newParams.model = stagedSub;
+    if (stagedCollection) newParams.collection = stagedCollection;
+    if (stagedType) newParams.type = stagedType;
     if (stagedPrice) newParams.price = stagedPrice;
     if (searchQuery) newParams.search = searchQuery;
     setSortBy(stagedSort);
     setSearchParams(newParams);
-    setShowMobileFilters(false);
-
     if (stagedCat !== categoryId) {
-      const queryStr = Object.keys(newParams).length > 0 ? `?${new URLSearchParams(newParams).toString()}` : '';
-      navigate(`/category/${stagedCat}${queryStr}`);
+      const qs = new URLSearchParams(newParams).toString();
+      navigate(`/category/${stagedCat}${qs ? `?${qs}` : ''}`);
     }
+    setShowMobileFilters(false);
   };
 
   const handleResetFilters = () => {
+    setStagedGender('');
+    setStagedCat('all');
     setStagedSub('');
+    setStagedCollection('');
+    setStagedType('');
     setStagedPrice('');
     setStagedSort('featured');
   };
@@ -741,6 +760,27 @@ export function CategoryListingPage() {
                         </div>
                       </div>
                     )}
+                    {/* Shop by Price Strip */}
+                    <div className="bg-white border border-gray-100 rounded-2xl px-3.5 py-3 shadow-xs">
+                      <p className="text-[11px] font-extrabold text-gray-500 uppercase tracking-wider mb-2">Shop by Price</p>
+                      <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-0.5">
+                        {budgetOptions.map(b => {
+                          const active = priceQuery === b.id;
+                          return (
+                            <button
+                              key={b.id}
+                              type="button"
+                              onClick={() => handlePriceChange(b.id)}
+                              className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
+                                active ? 'bg-[#e85d2c] text-white border-[#e85d2c]' : 'bg-amber-50/50 text-gray-800 border-amber-200/70 hover:border-[#e85d2c]'
+                              }`}
+                            >
+                              {b.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </>
                 );
               })()}
@@ -1064,78 +1104,68 @@ export function CategoryListingPage() {
 
               {/* Left Column: Facet Tabs */}
               <div className="w-36 sm:w-40 bg-gray-50/80 border-r border-gray-200 flex flex-col overflow-y-auto">
-
-                {/* Tab: Categories */}
-                <button
-                  type="button"
-                  onClick={() => setActiveFilterTab('categories')}
-                  className={`flex items-center justify-between p-3.5 text-left text-xs font-bold border-l-4 transition-colors ${activeFilterTab === 'categories'
-                    ? 'bg-white text-[#012980] border-[#012980] shadow-2xs'
-                    : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
+                {[
+                  { id: 'gender', label: 'Gender', activeDot: Boolean(stagedGender) },
+                  { id: 'categories', label: 'Categories', activeDot: stagedCat !== 'all' },
+                  { id: 'subcategories', label: 'Subcategories', activeDot: Boolean(stagedSub) },
+                  { id: 'collections', label: 'Collections', activeDot: Boolean(stagedCollection) },
+                  { id: 'types', label: 'Type / Style', activeDot: Boolean(stagedType) },
+                  { id: 'price', label: 'Price Range', activeDot: Boolean(stagedPrice) },
+                  { id: 'sort', label: 'Sort By', activeDot: stagedSort !== 'featured' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveFilterTab(t.id)}
+                    className={`flex items-center justify-between p-3.5 text-left text-xs font-bold border-l-4 transition-colors ${activeFilterTab === t.id
+                      ? 'bg-white text-[#012980] border-[#012980] shadow-2xs'
+                      : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
                     }`}
-                >
-                  <span>Categories</span>
-                  {stagedCat !== 'all' && (
-                    <span className="w-2 h-2 rounded-full bg-[#012980]" />
-                  )}
-                </button>
-
-                {/* Tab: Subcategories */}
-                <button
-                  type="button"
-                  onClick={() => setActiveFilterTab('subcategories')}
-                  className={`flex items-center justify-between p-3.5 text-left text-xs font-bold border-l-4 transition-colors ${activeFilterTab === 'subcategories'
-                    ? 'bg-white text-[#012980] border-[#012980] shadow-2xs'
-                    : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
-                    }`}
-                >
-                  <span>Subcategories</span>
-                  {stagedSub ? (
-                    <span className="w-2 h-2 rounded-full bg-[#fe6603]" />
-                  ) : stagedSubcategories.length > 0 ? (
-                    <span className="text-[10px] text-gray-400 font-semibold">{stagedSubcategories.length}</span>
-                  ) : null}
-                </button>
-
-                {/* Tab: Price */}
-                <button
-                  type="button"
-                  onClick={() => setActiveFilterTab('price')}
-                  className={`flex items-center justify-between p-3.5 text-left text-xs font-bold border-l-4 transition-colors ${activeFilterTab === 'price'
-                    ? 'bg-white text-[#012980] border-[#012980] shadow-2xs'
-                    : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
-                    }`}
-                >
-                  <span>Price Range</span>
-                  {stagedPrice && (
-                    <span className="w-2 h-2 rounded-full bg-[#012980]" />
-                  )}
-                </button>
-
-                {/* Tab: Sort */}
-                <button
-                  type="button"
-                  onClick={() => setActiveFilterTab('sort')}
-                  className={`flex items-center justify-between p-3.5 text-left text-xs font-bold border-l-4 transition-colors ${activeFilterTab === 'sort'
-                    ? 'bg-white text-[#012980] border-[#012980] shadow-2xs'
-                    : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
-                    }`}
-                >
-                  <span>Sort By</span>
-                  {stagedSort !== 'featured' && (
-                    <span className="w-2 h-2 rounded-full bg-[#012980]" />
-                  )}
-                </button>
-
+                  >
+                    <span>{t.label}</span>
+                    {t.activeDot && <span className="w-2 h-2 rounded-full bg-[#012980]" />}
+                  </button>
+                ))}
               </div>
 
               {/* Right Column: Tab Content */}
               <div className="flex-1 p-3.5 overflow-y-auto bg-white custom-scrollbar">
 
-                {/* CATEGORIES CONTENT */}
+                {/* GENDER CONTENT */}
+                {activeFilterTab === 'gender' && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Select Gender</p>
+                    {['', 'Women', 'Men'].map((g) => {
+                      const isSel = stagedGender.toLowerCase() === g.toLowerCase();
+                      return (
+                        <button
+                          key={g || 'all'}
+                          type="button"
+                          onClick={() => {
+                            setStagedGender(g);
+                            setStagedCat('all');
+                            setStagedSub('');
+                            setStagedCollection('');
+                            setStagedType('');
+                          }}
+                          className={`w-full flex items-center justify-between p-3 rounded-xl border text-xs font-bold transition-all ${
+                            isSel ? 'border-[#012980] bg-blue-50/60 text-[#012980]' : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                          }`}
+                        >
+                          <span>{g || 'All Genders'}</span>
+                          {isSel && <Check className="w-4 h-4 text-[#012980]" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* CATEGORIES CONTENT (Filtered by stagedGender) */}
                 {activeFilterTab === 'categories' && (
                   <div className="space-y-1.5">
-                    <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Select Category</p>
+                    <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">
+                      {stagedGender ? `${stagedGender}'s Categories` : 'Select Category'}
+                    </p>
                     <button
                       type="button"
                       onClick={() => handleStagedCategorySelect('all')}
@@ -1147,7 +1177,9 @@ export function CategoryListingPage() {
                       <span>All Products</span>
                       {stagedCat === 'all' && <Check className="w-4 h-4 text-[#012980]" />}
                     </button>
-                    {categories.map(cat => (
+                    {categories
+                      .filter(c => !stagedGender || !c.gender || String(c.gender).toLowerCase() === stagedGender.toLowerCase())
+                      .map(cat => (
                       <button
                         key={cat.id}
                         type="button"
@@ -1170,6 +1202,68 @@ export function CategoryListingPage() {
                     ))}
                   </div>
                 )}
+
+                {/* COLLECTIONS CONTENT (Filtered by stagedGender) */}
+                {activeFilterTab === 'collections' && (() => {
+                  const parseList = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return []; } })() : []);
+                  const gCats = categories.filter(c => !stagedGender || !c.gender || String(c.gender).toLowerCase() === stagedGender.toLowerCase());
+                  const gProds = products.filter(p => !stagedGender || String(p.gender || '').toLowerCase() === stagedGender.toLowerCase());
+                  const cols = Array.from(new Set([
+                    ...gCats.flatMap(c => parseList(c.collections)),
+                    ...gProds.map(p => {
+                      let attrs = p.custom_attributes || {};
+                      if (typeof attrs === 'string') { try { attrs = JSON.parse(attrs); } catch { attrs = {}; } }
+                      return attrs.collection || p.collection;
+                    })
+                  ].map(x => (typeof x === 'string' ? x : x?.name || '').trim()).filter(Boolean)));
+                  return (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">
+                        {stagedGender ? `${stagedGender}'s Collections` : 'Collections'}
+                      </p>
+                      {cols.length === 0 ? (
+                        <p className="text-xs text-gray-500 py-6 text-center">No collections found.</p>
+                      ) : cols.map((col) => {
+                        const isSel = stagedCollection.toLowerCase() === col.toLowerCase();
+                        return (
+                          <button key={col} type="button" onClick={() => setStagedCollection(isSel ? '' : col)}
+                            className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-semibold ${isSel ? 'border-[#012980] bg-blue-50/60 text-[#012980] font-bold' : 'border-gray-200 text-gray-700'}`}>
+                            <span>{col}</span>
+                            {isSel && <Check className="w-4 h-4 text-[#012980]" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+
+                {/* TYPES CONTENT (Filtered by stagedGender/Category) */}
+                {activeFilterTab === 'types' && (() => {
+                  const parseList = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return []; } })() : []);
+                  const gCats = categories.filter(c => (!stagedGender || !c.gender || String(c.gender).toLowerCase() === stagedGender.toLowerCase()) && (stagedCat === 'all' || c.id.toString() === stagedCat));
+                  const gProds = products.filter(p => !stagedGender || String(p.gender || '').toLowerCase() === stagedGender.toLowerCase());
+                  const types = Array.from(new Set([
+                    ...gCats.flatMap(c => parseList(c.types)),
+                    ...gProds.map(p => p.model)
+                  ].map(x => (typeof x === 'string' ? x : x?.name || '').trim()).filter(Boolean)));
+                  return (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Type / Style</p>
+                      {types.length === 0 ? (
+                        <p className="text-xs text-gray-500 py-6 text-center">No types found.</p>
+                      ) : types.map((t) => {
+                        const isSel = stagedType.toLowerCase() === t.toLowerCase();
+                        return (
+                          <button key={t} type="button" onClick={() => setStagedType(isSel ? '' : t)}
+                            className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-semibold ${isSel ? 'border-[#012980] bg-blue-50/60 text-[#012980] font-bold' : 'border-gray-200 text-gray-700'}`}>
+                            <span>{t}</span>
+                            {isSel && <Check className="w-4 h-4 text-[#012980]" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
 
                 {/* SUBCATEGORIES CONTENT */}
                 {activeFilterTab === 'subcategories' && (

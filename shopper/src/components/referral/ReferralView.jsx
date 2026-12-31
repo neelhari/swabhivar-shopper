@@ -274,45 +274,57 @@ export function ReferralView({ mode = 'auto' }) {
             defaultRole={activeRole === 'vendor' ? 'vendor' : 'customer'}
           />
 
-          {/* Separate Refer & Earn Wallet (For Both Vendors & Customers -> Admin Refer & Earn Payouts) */}
-          <div className="bg-white p-5 rounded-2xl border border-orange-200/80 shadow-sm flex flex-col justify-between gap-3">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-extrabold text-gray-900 text-base">My Refer &amp; Earn Wallet</h3>
-                <span className="text-[10px] font-bold uppercase tracking-wider bg-orange-50 text-[#e85d2c] border border-orange-200 px-2.5 py-0.5 rounded-full">
-                  Separate From Sale Settlements
-                </span>
+          {activeRole === 'vendor' ? (
+            /* Vendor Refer & Earn Wallet (Separate From Sale Settlements -> Admin Refer & Earn Payouts) */
+            <div className="bg-white p-5 rounded-2xl border border-orange-200/80 shadow-sm flex flex-col justify-between gap-3">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-extrabold text-gray-900 text-base">My Refer &amp; Earn Wallet</h3>
+                  <span className="text-[10px] font-bold uppercase tracking-wider bg-orange-50 text-[#e85d2c] border border-orange-200 px-2.5 py-0.5 rounded-full">
+                    Separate From Sale Settlements
+                  </span>
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  Raise a payout request once orders complete their delivery &amp; return period. Admin will pay to your bank account.
+                </p>
+                <div className="flex flex-wrap gap-3 mt-2 text-xs">
+                  <span className="font-bold text-emerald-700">Eligible to Request: ₹{availableToRedeem.toLocaleString('en-IN')}</span>
+                  {(metrics.pending_referral_rewards || 0) > 0 && (
+                    <span className="font-semibold text-amber-700">In Return Hold: ₹{(metrics.pending_referral_rewards || 0).toLocaleString('en-IN')}</span>
+                  )}
+                </div>
               </div>
-              <p className="text-xs text-gray-500 mt-1">
-                Raise a payout request once orders complete their delivery &amp; return period. Admin will pay to your bank account.
-              </p>
-              <div className="flex flex-wrap gap-3 mt-2 text-xs">
-                <span className="font-bold text-emerald-700">Eligible to Request: ₹{availableToRedeem.toLocaleString('en-IN')}</span>
-                {(metrics.pending_referral_rewards || 0) > 0 && (
-                  <span className="font-semibold text-amber-700">In Return Hold: ₹{(metrics.pending_referral_rewards || 0).toLocaleString('en-IN')}</span>
-                )}
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="number"
+                  min="1"
+                  max={availableToRedeem}
+                  placeholder={`Eligible: ₹${availableToRedeem}`}
+                  value={redeemAmount}
+                  onChange={(e) => setRedeemAmount(e.target.value)}
+                  className="flex-1 px-3 py-2 text-sm font-bold border border-gray-200 rounded-xl focus:outline-none focus:border-[#012980]"
+                />
+                <button
+                  type="button"
+                  onClick={handleRedeemReferral}
+                  disabled={redeeming || availableToRedeem <= 0}
+                  className="px-4 py-2 bg-[#036e26] hover:bg-[#025a1f] text-white text-xs font-bold rounded-xl transition disabled:opacity-50 shrink-0"
+                >
+                  {redeeming ? 'Requesting...' : 'Raise Payout Request'}
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-2 pt-1">
-              <input
-                type="number"
-                min="1"
-                max={availableToRedeem}
-                placeholder={`Eligible: ₹${availableToRedeem}`}
-                value={redeemAmount}
-                onChange={(e) => setRedeemAmount(e.target.value)}
-                className="flex-1 px-3 py-2 text-sm font-bold border border-gray-200 rounded-xl focus:outline-none focus:border-[#012980]"
-              />
-              <button
-                type="button"
-                onClick={handleRedeemReferral}
-                disabled={redeeming || availableToRedeem <= 0}
-                className="px-4 py-2 bg-[#036e26] hover:bg-[#025a1f] text-white text-xs font-bold rounded-xl transition disabled:opacity-50 shrink-0"
-              >
-                {redeeming ? 'Requesting...' : 'Raise Payout Request'}
-              </button>
+          ) : (
+            /* Customer My Wallet Info Card (No Payout Request / Settlements clutter) */
+            <div className="bg-white p-5 rounded-2xl border border-blue-200/80 shadow-sm flex flex-col justify-center gap-2.5">
+              <h3 className="font-extrabold text-gray-900 text-base">How My Wallet Works</h3>
+              <ul className="text-xs text-gray-600 space-y-1.5 list-disc list-inside leading-relaxed">
+                <li>Share your QR code or invite link with friends and shops.</li>
+                <li>Referral rewards &amp; eligible offer cashback are added to <strong>My Wallet</strong> after the order is delivered and its return period completes.</li>
+                <li>Use your <strong>My Wallet</strong> balance on your next order or withdraw to your bank from the Wallet page.</li>
+              </ul>
             </div>
-          </div>
+          )}
         </div>
       )}
 

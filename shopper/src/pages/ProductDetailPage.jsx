@@ -101,14 +101,19 @@ export function ProductDetailPage() {
     ? currentVariant.images
     : (product ? (product.images?.length > 0 ? product.images : (product.image_url ? [product.image_url] : [])) : []);
 
-  const variantWithColor = { ...selectedSizeObj, color: parsedSizes[selectedVariantIdx]?.color || '' };
-  const sizeStockVal = selectedSizeObj && selectedSizeObj.stock !== undefined && selectedSizeObj.stock !== null && selectedSizeObj.stock !== ''
-    ? parseInt(selectedSizeObj.stock, 10)
-    : null;
-  const maxStock = sizeStockVal !== null && !isNaN(sizeStockVal)
-    ? sizeStockVal
-    : (product?.stock !== null && product?.stock !== undefined ? parseInt(product.stock, 10) : 999);
+  const variantWithColor = {
+    ...selectedSizeObj,
+    color: parsedSizes[selectedVariantIdx]?.color || '',
+    stock: (selectedSizeObj && selectedSizeObj.stock !== undefined && selectedSizeObj.stock !== null && selectedSizeObj.stock !== '')
+      ? parseInt(selectedSizeObj.stock, 10)
+      : (product?.stock !== null && product?.stock !== undefined ? parseInt(product.stock, 10) : 999),
+  };
+  const maxStock = variantWithColor.stock;
   const isOutOfStock = maxStock <= 0;
+
+  useEffect(() => {
+    setQuantity(1);
+  }, [selectedVariantIdx, selectedSizeIdx, id]);
   const isAdded = cartItems?.some(item =>
     item.product.id === product?.id &&
     item.variant?.size === variantWithColor.size &&
