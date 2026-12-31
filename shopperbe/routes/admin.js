@@ -641,7 +641,7 @@ router.get('/banners', async (req, res) => {
 router.post('/banners', async (req, res) => {
   const { title, image_url, link_url, is_active, type, gender } = req.body;
   try {
-    await pool.query("ALTER TABLE banners ADD COLUMN IF NOT EXISTS gender VARCHAR(20) DEFAULT 'All'").catch(() => {});
+    await pool.query("ALTER TABLE banners ADD COLUMN IF NOT EXISTS gender VARCHAR(20) DEFAULT 'All'").catch(() => { });
     const bannerType = type || 'homepage_hero';
     const result = await pool.query(
       'INSERT INTO banners (title, image_url, link_url, is_active, type, gender) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
@@ -656,7 +656,7 @@ router.post('/banners', async (req, res) => {
 router.put('/banners/:id', async (req, res) => {
   const { title, image_url, link_url, is_active, type, gender } = req.body;
   try {
-    await pool.query("ALTER TABLE banners ADD COLUMN IF NOT EXISTS gender VARCHAR(20) DEFAULT 'All'").catch(() => {});
+    await pool.query("ALTER TABLE banners ADD COLUMN IF NOT EXISTS gender VARCHAR(20) DEFAULT 'All'").catch(() => { });
     const result = await pool.query(
       'UPDATE banners SET title=$1, image_url=$2, link_url=$3, is_active=$4, type=COALESCE($5, type, \'homepage_hero\'), gender=COALESCE($6, gender, \'All\') WHERE id=$7 RETURNING *',
       [title, image_url, link_url, is_active ?? true, type, gender || 'All', req.params.id]
@@ -759,13 +759,13 @@ router.post('/categories', async (req, res) => {
     customer_size_chart_url, vendor_size_chart_url
   } = req.body;
   try {
-    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS customer_size_chart_url TEXT').catch(() => {});
-    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS vendor_size_chart_url TEXT').catch(() => {});
-    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS gender VARCHAR(32)').catch(() => {});
-    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS wear_type VARCHAR(120)').catch(() => {});
-    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS types JSONB DEFAULT '[]'::jsonb").catch(() => {});
-    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS collections JSONB DEFAULT '[]'::jsonb").catch(() => {});
-    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS size_config JSONB DEFAULT '{}'::jsonb").catch(() => {});
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS customer_size_chart_url TEXT').catch(() => { });
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS vendor_size_chart_url TEXT').catch(() => { });
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS gender VARCHAR(32)').catch(() => { });
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS wear_type VARCHAR(120)').catch(() => { });
+    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS types JSONB DEFAULT '[]'::jsonb").catch(() => { });
+    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS collections JSONB DEFAULT '[]'::jsonb").catch(() => { });
+    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS size_config JSONB DEFAULT '{}'::jsonb").catch(() => { });
 
     const modelsJson = Array.isArray(models) ? JSON.stringify(models) : '[]';
     const fieldsJson = Array.isArray(custom_fields) ? JSON.stringify(custom_fields) : '[]';
@@ -794,13 +794,13 @@ router.put('/categories/:id', async (req, res) => {
     customer_size_chart_url, vendor_size_chart_url
   } = req.body;
   try {
-    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS customer_size_chart_url TEXT').catch(() => {});
-    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS vendor_size_chart_url TEXT').catch(() => {});
-    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS gender VARCHAR(32)').catch(() => {});
-    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS wear_type VARCHAR(120)').catch(() => {});
-    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS types JSONB DEFAULT '[]'::jsonb").catch(() => {});
-    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS collections JSONB DEFAULT '[]'::jsonb").catch(() => {});
-    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS size_config JSONB DEFAULT '{}'::jsonb").catch(() => {});
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS customer_size_chart_url TEXT').catch(() => { });
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS vendor_size_chart_url TEXT').catch(() => { });
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS gender VARCHAR(32)').catch(() => { });
+    await pool.query('ALTER TABLE categories ADD COLUMN IF NOT EXISTS wear_type VARCHAR(120)').catch(() => { });
+    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS types JSONB DEFAULT '[]'::jsonb").catch(() => { });
+    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS collections JSONB DEFAULT '[]'::jsonb").catch(() => { });
+    await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS size_config JSONB DEFAULT '{}'::jsonb").catch(() => { });
 
     const modelsJson = Array.isArray(models) ? JSON.stringify(models) : '[]';
     const fieldsJson = Array.isArray(custom_fields) ? JSON.stringify(custom_fields) : '[]';

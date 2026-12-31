@@ -12,21 +12,21 @@ export function WalletPage() {
   const navigate = useNavigate();
   const { user, fetchProfile } = useAuthStore();
   const balance = user?.wallet_balance ? parseFloat(user.wallet_balance) : 0;
-  
+
   const [showRedeemModal, setShowRedeemModal] = useState(false);
   const [showAddBank, setShowAddBank] = useState(false);
   const [savedBanks, setSavedBanks] = useState([]);
   const [payouts, setPayouts] = useState([]);
   const [redeemAmount, setRedeemAmount] = useState('');
   const [selectedBankId, setSelectedBankId] = useState(null);
-  
+
   const [newBank, setNewBank] = useState({
     account_name: '',
     account_number: '',
     ifsc_code: '',
     bank_name: ''
   });
-  
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
 
@@ -85,7 +85,7 @@ export function WalletPage() {
     if (!selectedBankId) return toast.error("Select a bank account");
 
     const selectedBank = savedBanks.find(b => b.id === selectedBankId);
-    
+
     setIsSubmitting(true);
     try {
       await api.post('/wallet/payout', {
@@ -132,16 +132,16 @@ export function WalletPage() {
           </div>
           <p className="text-sm text-yellow-900/80 font-bold tracking-wider uppercase mb-1">Available Balance</p>
           <h2 className="text-5xl font-extrabold mb-4 font-serif text-[#0b162c]" style={{ fontFamily: 'Georgia, serif' }}>₹{balance.toLocaleString()}</h2>
-          
+
           <div className="flex gap-3 mt-6">
-            <button 
-              onClick={() => navigate('/category/all')} 
+            <button
+              onClick={() => navigate('/category/all')}
               className="flex-1 bg-white/20 hover:bg-white/30 border border-white/40 text-yellow-900 font-bold py-3 rounded-xl text-sm transition-all backdrop-blur-sm"
             >
               Shop Now
             </button>
-            <button 
-              onClick={() => setShowRedeemModal(true)} 
+            <button
+              onClick={() => setShowRedeemModal(true)}
               className="flex-1 bg-[#0b162c] hover:bg-blue-900 text-white font-bold py-3 rounded-xl text-sm transition-all shadow-md"
             >
               Redeem to Bank
@@ -162,7 +162,7 @@ export function WalletPage() {
           onShareModalOpen={() => setShareModalOpen(true)}
           defaultRole="customer"
         />
-        <Link 
+        <Link
           to="/refer"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-navy hover:text-blue-900 transition-colors px-1 group"
         >
@@ -227,28 +227,28 @@ export function WalletPage() {
                 <X className="w-5 h-5 text-gray-500" />
               </button>
             </div>
-            
+
             <div className="p-6 overflow-y-auto">
               {showAddBank ? (
                 <form onSubmit={handleAddBank} className="space-y-4">
                   <h3 className="font-bold text-gray-900 mb-2">Add New Bank Account</h3>
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Account Holder Name</label>
-                    <input required value={newBank.account_name} onChange={e => setNewBank({...newBank, account_name: e.target.value})} type="text" className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none transition-all text-sm" placeholder="e.g. John Doe" />
+                    <input required value={newBank.account_name} onChange={e => setNewBank({ ...newBank, account_name: e.target.value })} type="text" className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none transition-all text-sm" placeholder="e.g. John Doe" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Bank Name</label>
-                    <input required value={newBank.bank_name} onChange={e => setNewBank({...newBank, bank_name: e.target.value})} type="text" className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none transition-all text-sm" placeholder="e.g. State Bank of India" />
+                    <input required value={newBank.bank_name} onChange={e => setNewBank({ ...newBank, bank_name: e.target.value })} type="text" className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none transition-all text-sm" placeholder="e.g. State Bank of India" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Account Number</label>
-                    <input required value={newBank.account_number} onChange={e => setNewBank({...newBank, account_number: e.target.value})} type="text" className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none transition-all text-sm" placeholder="Enter Account Number" />
+                    <input required value={newBank.account_number} onChange={e => setNewBank({ ...newBank, account_number: e.target.value })} type="text" className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none transition-all text-sm" placeholder="Enter Account Number" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">IFSC Code</label>
-                    <input required value={newBank.ifsc_code} onChange={e => setNewBank({...newBank, ifsc_code: e.target.value})} type="text" className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none transition-all text-sm" placeholder="e.g. SBIN0001234" />
+                    <input required value={newBank.ifsc_code} onChange={e => setNewBank({ ...newBank, ifsc_code: e.target.value })} type="text" className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none transition-all text-sm" placeholder="e.g. SBIN0001234" />
                   </div>
-                  
+
                   <div className="flex gap-3 pt-2">
                     <button type="button" onClick={() => setShowAddBank(false)} className="flex-1 py-3 text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors">Cancel</button>
                     <button type="submit" disabled={isSubmitting} className="flex-1 py-3 text-sm font-bold text-white bg-brand-navy hover:bg-blue-900 rounded-xl transition-all disabled:opacity-70 shadow-md">
@@ -262,8 +262,8 @@ export function WalletPage() {
                     <label className="block text-sm font-semibold text-gray-700 mb-2">Amount to Redeem (₹)</label>
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 font-bold">₹</span>
-                      <input 
-                        type="number" 
+                      <input
+                        type="number"
                         value={redeemAmount}
                         onChange={(e) => setRedeemAmount(e.target.value)}
                         placeholder="0.00"
@@ -280,7 +280,7 @@ export function WalletPage() {
                         <Plus className="w-3 h-3" /> Add New
                       </button>
                     </div>
-                    
+
                     {savedBanks.length === 0 ? (
                       <div className="bg-gray-50 border border-gray-200 border-dashed rounded-xl p-4 text-center">
                         <p className="text-sm text-gray-500 mb-2">No bank accounts saved.</p>
@@ -289,8 +289,8 @@ export function WalletPage() {
                     ) : (
                       <div className="space-y-3 max-h-48 overflow-y-auto pr-1">
                         {savedBanks.map(bank => (
-                          <div 
-                            key={bank.id} 
+                          <div
+                            key={bank.id}
                             onClick={() => setSelectedBankId(bank.id)}
                             className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${selectedBankId === bank.id ? 'border-brand-navy bg-brand-navy/5' : 'border-gray-100 hover:border-gray-300 bg-white'}`}
                           >
@@ -308,8 +308,8 @@ export function WalletPage() {
                       </div>
                     )}
                   </div>
-                  
-                  <button 
+
+                  <button
                     onClick={handleRedeem}
                     disabled={isSubmitting || !redeemAmount || savedBanks.length === 0 || !selectedBankId}
                     className="w-full py-3.5 text-sm font-bold text-white bg-gradient-to-r from-brand-navy to-blue-900 hover:shadow-lg rounded-xl transition-all disabled:opacity-70 disabled:hover:shadow-none shadow-md flex items-center justify-center gap-2"

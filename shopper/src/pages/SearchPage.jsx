@@ -87,7 +87,7 @@ export function SearchPage() {
             className="w-full bg-white border border-gray-200 rounded-full py-2.5 pl-11 pr-10 text-[15px] text-gray-900 focus:outline-none focus:ring-1 focus:border-brand-navy focus:shadow-sm transition-all placeholder-gray-400"
           />
           {query && (
-            <button 
+            <button
               onClick={() => setQuery('')}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 p-1.5 rounded-full hover:bg-gray-100 transition-colors"
             >
@@ -102,16 +102,16 @@ export function SearchPage() {
 
       {/* Results Area */}
       <div className="max-w-2xl mx-auto w-full px-4 pt-5">
-        
+
         {/* Toggle Mode */}
         <div className="flex bg-gray-100 p-1 rounded-full mb-6">
-          <button 
+          <button
             onClick={() => setSearchMode('products')}
             className={`flex-1 py-2 rounded-full text-sm font-bold transition-all ${searchMode === 'products' ? 'bg-white text-brand-navy shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
           >
             Products
           </button>
-          <button 
+          <button
             onClick={() => setSearchMode('shops')}
             className={`flex-1 py-2 rounded-full text-sm font-bold transition-all ${searchMode === 'shops' ? 'bg-white text-brand-navy shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
           >
@@ -121,7 +121,7 @@ export function SearchPage() {
 
         {!query ? (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
-            
+
             {/* Breadcrumb Context */}
             <div className="flex items-center text-sm font-medium">
               <span className="text-[#8E112E] cursor-pointer hover:underline">Categories</span>
@@ -176,15 +176,15 @@ export function SearchPage() {
                 <p className="text-[11px] font-bold text-gray-500 tracking-wider mb-3">COLLECTIONS & CATEGORIES</p>
                 <div className="grid grid-cols-2 gap-4">
                   {categories.map((cat) => (
-                    <div 
-                      key={cat.id} 
+                    <div
+                      key={cat.id}
                       onClick={() => navigate(`/category/${cat.id}`)}
                       className="relative h-32 rounded-2xl overflow-hidden group cursor-pointer shadow-sm"
                     >
-                      <img 
-                        src={cat.image_url || 'https://images.unsplash.com/photo-1583391733958-d25e07fac04f?auto=format&fit=crop&q=80'} 
-                        alt={cat.name} 
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" 
+                      <img
+                        src={cat.image_url || 'https://images.unsplash.com/photo-1583391733958-d25e07fac04f?auto=format&fit=crop&q=80'}
+                        alt={cat.name}
+                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                         onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1583391733958-d25e07fac04f?auto=format&fit=crop&q=80'; }}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
@@ -194,7 +194,7 @@ export function SearchPage() {
                 </div>
               </div>
             )}
-            
+
           </motion.div>
         ) : loading ? (
           <div className="flex items-center justify-center py-20">
