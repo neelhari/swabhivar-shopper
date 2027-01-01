@@ -1139,4 +1139,37 @@ router.get('/areas', async (req, res) => {
   }
 });
 
+// GET /api/general/referrer-info?code=... (Public referrer name lookup for QR / invite card)
+router.get('/referrer-info', async (req, res) => {
+  try {
+    const code = String(req.query.code || '').trim();
+    if (!code) return res.json({ found: false });
+
+    const userRes = await pool.query(
+      'SELECT name FROM users WHERE UPPER(referral_code) = UPPER($1) LIMIT 1',
+      [code]
+    );
+    if (userRes.rows.length > 0) {
+      return res.json({ found: true, name: userRes.rows[0].name, role: 'customer' });
+    }
+
+    const vendorRes = await pool.query(
+      'SELECT name, store_name FROM vendors WHERE UPPER(referral_code) = UPPER($1) LIMIT 1',
+      [code]
+    );
+    if (vendorRes.rows.length > 0) {
+      return res.json({
+        found: true,
+        name: vendorRes.rows[0].store_name || vendorRes.rows[0].name,
+        owner_name: vendorRes.rows[0].name,
+        role: 'vendor',
+      });
+    }
+
+    res.json({ found: false });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

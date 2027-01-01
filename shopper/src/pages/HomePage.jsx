@@ -7,6 +7,7 @@ import { Header } from '../components/Header';
 import { ProductCard } from '../components/ProductCard';
 import { AdBanner } from '../components/AdBanner';
 import { VendorCartoonAvatar, getVendorCardTheme } from '../components/VendorCartoonAvatar';
+import { matchesGender } from '../utils/genderFilter';
 import { useStoreData } from '../store/useStoreData';
 import api from '../utils/api';
 import gsap from 'gsap';
@@ -387,26 +388,11 @@ export function HomePage() {
 
       {/* 2. Categories Ribbon with Separate Women & Men Toggle + Shop by Budget */}
       {(categories.length > 0 || loading) && (() => {
-        const menProducts = products.filter(p => String(p.gender || '').toLowerCase() === 'men');
-        const menCatNames = new Set(menProducts.map(p => String(p.category || '').toLowerCase()).filter(Boolean));
-        const realMenCategories = categories.filter(c => menCatNames.has(String(c.name || '').toLowerCase()));
-
-        const womenProducts = products.filter(p => ['women', 'any', ''].includes(String(p.gender || '').toLowerCase()));
-        const womenCatNames = new Set(womenProducts.map(p => String(p.category || '').toLowerCase()).filter(Boolean));
-        const realWomenCategories = womenCatNames.size > 0
-          ? categories.filter(c => womenCatNames.has(String(c.name || '').toLowerCase()))
-          : categories;
-
-        const sampleMenCategories = [
-          { id: 'men-shirts', name: 'Shirts', search: 'Shirt', image_url: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=300&q=80' },
-          { id: 'men-tshirts', name: 'T-Shirts', search: 'T-Shirt', image_url: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=300&q=80' },
-          { id: 'men-trousers', name: 'Trousers', search: 'Trouser', image_url: 'https://images.unsplash.com/photo-1473966968600-fa801b869a1a?w=300&q=80' },
-          { id: 'men-ethnic', name: 'Ethnic Wear', search: 'Kurta', image_url: 'https://images.unsplash.com/photo-1597983073493-88cd35cf93b0?w=300&q=80' },
-          { id: 'men-jeans', name: 'Jeans', search: 'Jeans', image_url: 'https://images.unsplash.com/photo-1542272604-787c3835535d?w=300&q=80' }
-        ];
+        const realMenCategories = categories.filter(c => matchesGender(c, 'Men'));
+        const realWomenCategories = categories.filter(c => matchesGender(c, 'Women'));
 
         const displayedCategories = selectedGender === 'Men'
-          ? (realMenCategories.length > 0 ? realMenCategories : sampleMenCategories)
+          ? realMenCategories
           : realWomenCategories;
 
         const budgetTiers = [

@@ -6,6 +6,7 @@ import { ProductCard } from '../components/ProductCard';
 import { AdBanner } from '../components/AdBanner';
 import { useStoreData } from '../store/useStoreData';
 import { registerModal, navigateBackSafe } from '../utils/backNavigation';
+import { matchesGender } from '../utils/genderFilter';
 import api from '../utils/api';
 import imgAarti from '../assets/story_aarti.png';
 
@@ -195,19 +196,8 @@ export function CategoryListingPage() {
         else if (priceQuery === 'above_5000') matchPrice = pPrice > 5000;
       }
 
-      let matchGender = true;
       const activeGender = genderQuery || (currentCat?.gender && currentCat.gender !== 'Any' ? currentCat.gender : '');
-      if (activeGender) {
-        const g = (p.gender || '').toLowerCase();
-        const qg = activeGender.toLowerCase();
-        if (qg === 'men') {
-          matchGender = g === 'men';
-        } else if (qg === 'women') {
-          matchGender = g === 'women' || g === 'any' || g === '';
-        } else {
-          matchGender = g === qg;
-        }
-      }
+      const matchGender = matchesGender(p, activeGender);
 
       let matchCollection = true;
       if (collectionQuery) {
@@ -590,23 +580,13 @@ export function CategoryListingPage() {
         {(genderQuery || categoryId !== 'all') && (() => {
           const effectiveGender = genderQuery || (currentCat?.gender && currentCat.gender !== 'Any' ? currentCat.gender : '');
           const isMen = effectiveGender.toLowerCase() === 'men';
-          const menProductsAll = products.filter(p => String(p.gender || '').toLowerCase() === 'men');
-          const menCatNames = new Set(menProductsAll.map(p => String(p.category || '').toLowerCase()).filter(Boolean));
-          const realMenCats = categories.filter(c => String(c.gender || '').toLowerCase() === 'men' || menCatNames.has(String(c.name || '').toLowerCase()));
+          const menProductsAll = products.filter(p => matchesGender(p, 'Men'));
+          const realMenCats = categories.filter(c => matchesGender(c, 'Men'));
 
-          const womenProductsAll = products.filter(p => ['women', 'any', ''].includes(String(p.gender || '').toLowerCase()));
-          const womenCatNames = new Set(womenProductsAll.map(p => String(p.category || '').toLowerCase()).filter(Boolean));
-          const realWomenCats = categories.filter(c => String(c.gender || '').toLowerCase() === 'women' || (!c.gender && womenCatNames.has(String(c.name || '').toLowerCase())));
+          const womenProductsAll = products.filter(p => matchesGender(p, 'Women'));
+          const realWomenCats = categories.filter(c => matchesGender(c, 'Women'));
 
-          const sampleMenCats = [
-            { id: 'men-shirts', name: 'Shirts', search: 'Shirt', image_url: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=300&q=80' },
-            { id: 'men-tshirts', name: 'T-Shirts', search: 'T-Shirt', image_url: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=300&q=80' },
-            { id: 'men-trousers', name: 'Trousers', search: 'Trouser', image_url: 'https://images.unsplash.com/photo-1473966968600-fa801b869a1a?w=300&q=80' },
-            { id: 'men-ethnic', name: 'Ethnic Wear', search: 'Kurta', image_url: 'https://images.unsplash.com/photo-1597983073493-88cd35cf93b0?w=300&q=80' },
-            { id: 'men-jeans', name: 'Jeans', search: 'Jeans', image_url: 'https://images.unsplash.com/photo-1542272604-787c3835535d?w=300&q=80' },
-          ];
-
-          const visibleCats = isMen ? (realMenCats.length > 0 ? realMenCats : sampleMenCats) : (realWomenCats.length > 0 ? realWomenCats : categories);
+          const visibleCats = isMen ? realMenCats : (effectiveGender ? realWomenCats : categories);
           const genderProductsPool = isMen ? menProductsAll : (effectiveGender ? womenProductsAll : products);
           const subCategoriesList = Array.from(
             new Set(
@@ -1178,7 +1158,7 @@ export function CategoryListingPage() {
                       {stagedCat === 'all' && <Check className="w-4 h-4 text-[#012980]" />}
                     </button>
                     {categories
-                      .filter(c => !stagedGender || !c.gender || String(c.gender).toLowerCase() === stagedGender.toLowerCase())
+                      .filter(c => matchesGender(c, stagedGender))
                       .map(cat => (
                       <button
                         key={cat.id}

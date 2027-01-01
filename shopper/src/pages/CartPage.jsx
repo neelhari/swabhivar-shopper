@@ -252,9 +252,9 @@ export function CartPage() {
                           <span className="text-[10px] sm:text-[11px] text-gray-600 font-semibold bg-gray-100 border border-gray-200 px-2 py-0.5 rounded-md">
                             {item.variant?.size || 'Standard'}
                           </span>
-                          {item.product?.color && (
+                          {(item.variant?.color || item.product?.color) && (
                             <span className="text-[10px] sm:text-[11px] text-brand-navy font-semibold bg-brand-navy/10 border border-brand-navy/20 px-2 py-0.5 rounded-md">
-                              {item.product.color}
+                              {item.variant?.color || item.product?.color}
                             </span>
                           )}
                         </div>
@@ -275,7 +275,10 @@ export function CartPage() {
                     </div>
 
                     {(() => {
-                      const maxStock = item.product?.stock !== null && item.product?.stock !== undefined ? parseInt(item.product.stock, 10) : 999;
+                      const rawVarStock = item.variant?.stock !== undefined && item.variant?.stock !== null && item.variant?.stock !== '' ? parseInt(item.variant.stock, 10) : null;
+                      const maxStock = rawVarStock !== null && !isNaN(rawVarStock)
+                        ? rawVarStock
+                        : (item.product?.stock !== null && item.product?.stock !== undefined ? parseInt(item.product.stock, 10) : 999);
                       const isAtMax = item.qty >= maxStock;
                       const iPrice = Number(item.variant?.price ?? item.product?.price ?? 0);
                       const iMrp = Number(item.variant?.mrp ?? item.product?.mrp ?? iPrice);
@@ -434,20 +437,14 @@ export function CartPage() {
                     </div>
 
                     {vendorShipments && vendorShipments.length > 0 && (
-                      <div className="mt-2 pt-2.5 border-t border-gray-100 space-y-1.5 text-xs text-gray-600">
+                      <div className="mt-2 pt-2.5 border-t border-gray-100 text-xs text-gray-600">
                         <div className="font-semibold text-gray-800 flex items-center justify-between">
                           <span className="flex items-center gap-1">
                             <Truck className="w-3.5 h-3.5 text-brand-navy" />
                             {vendorShipments.length} {vendorShipments.length === 1 ? 'Courier Shipment' : 'Multi-Vendor Shipments'}
                           </span>
-                          <span className="text-gray-900 font-bold">₹{deliveryCharge.toFixed(2)} total</span>
+                          <span className="text-emerald-700 font-bold">Delivery Applied</span>
                         </div>
-                        {vendorShipments.map((s, idx) => (
-                          <div key={idx} className="flex justify-between text-[11px] text-gray-500 pl-4">
-                            <span>{s.vendorName || `Package ${idx + 1}`} ({s.courierName || 'Courier'})</span>
-                            <span className="font-medium text-gray-700">₹{s.shippingCharge.toFixed(2)}</span>
-                          </div>
-                        ))}
                       </div>
                     )}
                   </div>
@@ -527,12 +524,16 @@ export function CartPage() {
                     </div>
                   )}
                   <div className="flex justify-between text-[15px] text-gray-600">
+                    <span>Platform Fee</span>
+                    <span className="font-bold text-emerald-600">₹0</span>
+                  </div>
+                  <div className="flex justify-between text-[15px] text-gray-600">
                     <span>Delivery Charges</span>
                     <span className="font-medium text-[#0b162c]">
                       {isCalculatingShipping ? (
-                        <span className="text-blue-600 font-semibold animate-pulse text-xs">Calculating...</span>
+                        <span className="text-blue-600 font-semibold animate-pulse text-xs">Checking...</span>
                       ) : deliveryCharge > 0 ? (
-                        `₹${deliveryCharge.toFixed(2)}`
+                        <span className="font-bold text-emerald-700">Delivery Applied</span>
                       ) : (
                         <span className="text-amber-700 font-semibold text-xs">Enter delivery pincode</span>
                       )}

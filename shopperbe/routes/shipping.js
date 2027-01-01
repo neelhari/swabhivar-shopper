@@ -147,27 +147,45 @@ router.post('/calculate-rates', async (req, res) => {
       }
 
       try {
-        const rateResult = await shiprocket.calculateServiceability({
-          pickupPostcode: pickupPincode,
-          deliveryPostcode: cleanPincode,
-          weight: chargeableWeight,
-          length: boxLength,
-          breadth: boxWidth,
-          height: boxHeight,
-          cod: isCod ? 1 : 0
-        });
+        // Support > 20 kg shipments by splitting into <= 20 kg courier parcels if needed
+        const maxParcelWeight = 20;
+        const parcelCount = chargeableWeight > maxParcelWeight ? Math.ceil(chargeableWeight / maxParcelWeight) : 1;
+        const perParcelWeight = Number((chargeableWeight / parcelCount).toFixed(2));
+        const perParcelHeight = Math.max(5, Math.ceil(boxHeight / parcelCount));
 
-        if (!rateResult || !rateResult.success || !rateResult.rate) {
-          return res.status(400).json({
-            success: false,
-            error: rateResult?.error || `Courier service unavailable for delivery to pincode ${cleanPincode} from ${vendorStoreName}. Please check your pincode or retry.`
+        let accumulatedRate = 0;
+        let lastCourierName = courierName;
+        let lastCourierId = null;
+        let lastEtd = etd;
+
+        for (let pIdx = 0; pIdx < parcelCount; pIdx++) {
+          const rateResult = await shiprocket.calculateServiceability({
+            pickupPostcode: pickupPincode,
+            deliveryPostcode: cleanPincode,
+            weight: perParcelWeight,
+            length: boxLength,
+            breadth: boxWidth,
+            height: perParcelHeight,
+            cod: isCod ? 1 : 0
           });
+
+          if (!rateResult || !rateResult.success || !rateResult.rate) {
+            return res.status(400).json({
+              success: false,
+              error: rateResult?.error || `Courier service unavailable for delivery to pincode ${cleanPincode} from ${vendorStoreName}. Please check your pincode or retry.`
+            });
+          }
+
+          accumulatedRate += parseFloat(rateResult.rate);
+          lastCourierName = rateResult.courier_name || lastCourierName;
+          lastCourierId = rateResult.courier_id || lastCourierId;
+          lastEtd = rateResult.etd || lastEtd;
         }
 
-        shipmentRate = Math.round(parseFloat(rateResult.rate) * 100) / 100;
-        courierName = rateResult.courier_name || courierName;
-        courierId = rateResult.courier_id || null;
-        etd = rateResult.etd || etd;
+        shipmentRate = Math.round(accumulatedRate * 100) / 100;
+        courierName = parcelCount > 1 ? `${lastCourierName} (${parcelCount} parcels)` : lastCourierName;
+        courierId = lastCourierId;
+        etd = lastEtd;
       } catch (apiErr) {
         return res.status(502).json({
           success: false,

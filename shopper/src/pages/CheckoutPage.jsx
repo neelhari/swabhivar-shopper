@@ -531,7 +531,9 @@ export function CheckoutPage() {
               </div>
               <div className="flex justify-between text-gray-600">
                 <span>Delivery Charges</span>
-                <span className="font-semibold text-gray-900">₹{deliveryCharge.toFixed(2)}</span>
+                <span className="font-bold text-emerald-700">
+                  {deliveryCharge > 0 ? 'Delivery Applied' : 'Pending Pincode'}
+                </span>
               </div>
               {discount > 0 && (
                 <div className="flex justify-between text-emerald-600 font-semibold">
@@ -646,8 +648,8 @@ export function CheckoutPage() {
                 )}
                 <div className="flex justify-between text-xs sm:text-sm text-gray-600">
                   <span>Delivery Charges</span>
-                  <span className="font-semibold text-gray-900">
-                    {deliveryCharge > 0 ? `₹${deliveryCharge.toFixed(2)}` : 'Calculated at Step 3'}
+                  <span className="font-bold text-emerald-700">
+                    {deliveryCharge > 0 ? 'Delivery Applied' : 'Calculated at Step 3'}
                   </span>
                 </div>
                 <div className="flex justify-between text-xs sm:text-sm text-gray-600">

@@ -205,16 +205,56 @@ router.put('/products/:id', async (req, res) => {
 router.patch('/products/:id/stock', async (req, res) => {
   try {
     const stock = parseInt(req.body.stock, 10);
+    const targetColor = req.body.color !== undefined ? String(req.body.color).trim() : null;
+    const targetSize = req.body.size !== undefined ? String(req.body.size).trim() : null;
     if (isNaN(stock) || stock < 0) {
       return res.status(400).json({ error: 'Valid non-negative stock is required' });
     }
-    const result = await pool.query(
-      'UPDATE products SET stock = $1 WHERE id = $2 AND vendor_id = $3 RETURNING id, stock, status',
-      [stock, req.params.id, req.vendorId]
+
+    const existingRes = await pool.query(
+      'SELECT id, stock, sizes FROM products WHERE id = $1 AND vendor_id = $2',
+      [req.params.id, req.vendorId]
     );
-    if (result.rows.length === 0) {
+    if (existingRes.rows.length === 0) {
       return res.status(404).json({ error: 'Product not found or unauthorized' });
     }
+
+    let sizesArr = existingRes.rows[0].sizes;
+    if (typeof sizesArr === 'string') {
+      try { sizesArr = JSON.parse(sizesArr); } catch { sizesArr = []; }
+    }
+    if (!Array.isArray(sizesArr)) sizesArr = [];
+
+    let nextTotalStock = stock;
+    if ((targetColor || targetSize) && sizesArr.length > 0) {
+      let computedTotal = 0;
+      const isHierarchical = Array.isArray(sizesArr[0]?.sizes);
+      if (isHierarchical) {
+        sizesArr = sizesArr.map((v) => {
+          const colorMatch = !targetColor || String(v.color || 'Default').trim().toLowerCase() === targetColor.toLowerCase();
+          const nextSizes = (v.sizes || []).map((sz) => {
+            const sizeMatch = !targetSize || String(sz.size || 'Std').trim().toLowerCase() === targetSize.toLowerCase();
+            const updatedQty = colorMatch && sizeMatch ? stock : Math.max(0, parseInt(sz.stock ?? 0, 10) || 0);
+            computedTotal += updatedQty;
+            return { ...sz, stock: updatedQty };
+          });
+          return { ...v, sizes: nextSizes };
+        });
+      } else {
+        sizesArr = sizesArr.map((sz) => {
+          const sizeMatch = !targetSize || String(sz.size || 'Std').trim().toLowerCase() === targetSize.toLowerCase();
+          const updatedQty = sizeMatch ? stock : Math.max(0, parseInt(sz.stock ?? 0, 10) || 0);
+          computedTotal += updatedQty;
+          return { ...sz, stock: updatedQty };
+        });
+      }
+      nextTotalStock = computedTotal;
+    }
+
+    const result = await pool.query(
+      'UPDATE products SET stock = $1, sizes = $2 WHERE id = $3 AND vendor_id = $4 RETURNING id, stock, sizes, status',
+      [nextTotalStock, JSON.stringify(sizesArr), req.params.id, req.vendorId]
+    );
     res.json({ product: result.rows[0], message: 'Stock updated successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });

@@ -24,11 +24,42 @@ export function VendorProductsPage() {
   const [activeCount, setActiveCount] = useState(0);
   const [archivedCount, setArchivedCount] = useState(0);
   const [stockDrafts, setStockDrafts] = useState({});
+  const [selectedVariantDraft, setSelectedVariantDraft] = useState({});
   const [savingStockId, setSavingStockId] = useState(null);
 
+  const getProductVariantRows = (product) => {
+    let parsed = [];
+    try { parsed = typeof product.sizes === 'string' ? JSON.parse(product.sizes) : (Array.isArray(product.sizes) ? product.sizes : []); } catch {}
+    const rows = [];
+    parsed.forEach((v) => {
+      if (Array.isArray(v?.sizes)) {
+        v.sizes.forEach((sz) => rows.push({
+          key: `${v.color || 'Default'}|||${sz.size || 'Std'}`,
+          color: v.color || 'Default',
+          size: sz.size || 'Std',
+          label: `${v.color || 'Default'} (${sz.size || 'Std'})`,
+          stock: Number(sz.stock ?? 0),
+        }));
+      } else if (v?.size) {
+        rows.push({
+          key: `|||${v.size}`,
+          color: '',
+          size: v.size,
+          label: v.size,
+          stock: Number(v.stock ?? 0),
+        });
+      }
+    });
+    return rows;
+  };
+
   const handleQuickStockUpdate = async (product) => {
-    const raw = stockDrafts[product.id];
-    const nextStock = Number(raw !== undefined ? raw : product.stock ?? 0);
+    const vRows = getProductVariantRows(product);
+    const activeKey = selectedVariantDraft[product.id] || vRows[0]?.key || '';
+    const activeRow = vRows.find((r) => r.key === activeKey);
+    const draftKey = activeRow ? `${product.id}_${activeKey}` : String(product.id);
+    const raw = stockDrafts[draftKey];
+    const nextStock = Number(raw !== undefined ? raw : (activeRow ? activeRow.stock : (product.stock ?? 0)));
     if (isNaN(nextStock) || nextStock < 0) {
       toast.error('Please enter a valid stock count');
       return;
@@ -42,12 +73,19 @@ export function VendorProductsPage() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ stock: nextStock })
+        body: JSON.stringify({
+          stock: nextStock,
+          ...(activeRow ? { color: activeRow.color, size: activeRow.size } : {}),
+        })
       });
       const data = await res.json();
       if (res.ok) {
         toast.success('Stock updated directly without re-approval!');
-        setProducts(prev => prev.map(p => p.id === product.id ? { ...p, stock: nextStock } : p));
+        setProducts(prev => prev.map(p => p.id === product.id ? {
+          ...p,
+          stock: data.product?.stock ?? nextStock,
+          sizes: data.product?.sizes ?? p.sizes,
+        } : p));
       } else {
         toast.error(data.error || 'Failed to update stock');
       }
@@ -301,27 +339,50 @@ export function VendorProductsPage() {
                 })()}
               </div>
 
-              {/* Quick Stock Update (no re-approval required) */}
-              {status !== 'archived' && (
-                <div className="px-5 py-2.5 bg-blue-50/40 border-t border-gray-100 flex items-center gap-2">
-                  <span className="text-[11px] font-bold text-gray-600 shrink-0">Stock:</span>
-                  <input
-                    type="number"
-                    min="0"
-                    value={stockDrafts[product.id] !== undefined ? stockDrafts[product.id] : (product.stock ?? 0)}
-                    onChange={(e) => setStockDrafts(prev => ({ ...prev, [product.id]: e.target.value }))}
-                    className="w-20 px-2 py-1 text-xs font-bold text-gray-900 bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#012980]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleQuickStockUpdate(product)}
-                    disabled={savingStockId === product.id}
-                    className="ml-auto px-3 py-1 bg-[#012980] hover:bg-blue-900 text-white text-[11px] font-bold rounded-lg transition-colors disabled:opacity-50"
-                  >
-                    {savingStockId === product.id ? 'Saving...' : 'Update Stock'}
-                  </button>
-                </div>
-              )}
+              {/* Quick Stock Update (per Color & Size, no re-approval required) */}
+              {status !== 'archived' && (() => {
+                const vRows = getProductVariantRows(product);
+                const activeKey = selectedVariantDraft[product.id] || vRows[0]?.key || '';
+                const activeRow = vRows.find((r) => r.key === activeKey);
+                const draftKey = activeRow ? `${product.id}_${activeKey}` : String(product.id);
+                const currentVal = stockDrafts[draftKey] !== undefined
+                  ? stockDrafts[draftKey]
+                  : (activeRow ? activeRow.stock : (product.stock ?? 0));
+
+                return (
+                  <div className="px-4 py-2.5 bg-blue-50/40 border-t border-gray-100 space-y-2">
+                    {vRows.length > 0 && (
+                      <select
+                        value={activeKey}
+                        onChange={(e) => setSelectedVariantDraft(prev => ({ ...prev, [product.id]: e.target.value }))}
+                        className="w-full px-2.5 py-1.5 text-xs font-bold text-gray-800 bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#012980]"
+                      >
+                        {vRows.map((r) => (
+                          <option key={r.key} value={r.key}>{r.label} — Current: {r.stock}</option>
+                        ))}
+                      </select>
+                    )}
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-bold text-gray-600 shrink-0">Stock:</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={currentVal}
+                        onChange={(e) => setStockDrafts(prev => ({ ...prev, [draftKey]: e.target.value }))}
+                        className="w-20 px-2 py-1 text-xs font-bold text-gray-900 bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#012980]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleQuickStockUpdate(product)}
+                        disabled={savingStockId === product.id}
+                        className="ml-auto px-3 py-1 bg-[#012980] hover:bg-blue-900 text-white text-[11px] font-bold rounded-lg transition-colors disabled:opacity-50"
+                      >
+                        {savingStockId === product.id ? 'Saving...' : 'Update Stock'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Actions */}
               <div className="px-5 py-4 bg-gray-50/50 border-t border-gray-100 flex gap-3">
