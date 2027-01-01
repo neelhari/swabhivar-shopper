@@ -14,8 +14,9 @@ async function runAutoCancelExpiredOrders() {
       FROM orders o
       WHERE LOWER(COALESCE(o.status, 'pending')) = 'pending'
         AND o.created_at <= NOW() - INTERVAL '24 hours'
+        AND COALESCE(o.platform_awb, '') = ''
         AND NOT EXISTS (
-          SELECT 1 FROM order_shipments s WHERE s.order_id = o.id
+          SELECT 1 FROM vendor_shipments s WHERE s.order_id = o.id
         )
       FOR UPDATE SKIP LOCKED
     `);

@@ -707,6 +707,46 @@ router.get('/cart', authMiddleware, async (req, res) => {
   }
 });
 
+function getVariantOrProductStock(product, variant) {
+  let vObj = null;
+  if (variant && typeof variant === 'object') {
+    vObj = variant;
+  } else if (typeof variant === 'string' && variant.trim().startsWith('{')) {
+    try {
+      vObj = JSON.parse(variant);
+    } catch (_) {
+      vObj = null;
+    }
+  }
+
+  let sizes = product.sizes;
+  if (typeof sizes === 'string') {
+    try {
+      sizes = JSON.parse(sizes);
+    } catch (_) {
+      sizes = [];
+    }
+  }
+
+  if (Array.isArray(sizes) && sizes.length > 0 && vObj) {
+    const reqColor = (vObj.color || '').toString().trim().toLowerCase();
+    const reqSize = (vObj.size || '').toString().trim().toLowerCase();
+    const matched = sizes.find((s) => {
+      const sColor = (s.color || '').toString().trim().toLowerCase();
+      const sSize = (s.size || '').toString().trim().toLowerCase();
+      const colorOk = !reqColor || sColor === reqColor;
+      const sizeOk = !reqSize || sSize === reqSize;
+      return colorOk && sizeOk;
+    });
+    if (matched && matched.stock !== null && matched.stock !== undefined && matched.stock !== '') {
+      const parsed = parseInt(matched.stock, 10);
+      if (!isNaN(parsed)) return parsed;
+    }
+  }
+
+  return product.stock !== null && product.stock !== undefined ? parseInt(product.stock, 10) : 999;
+}
+
 // POST /api/general/cart
 router.post('/cart', authMiddleware, async (req, res) => {
   try {
@@ -716,7 +756,7 @@ router.post('/cart', authMiddleware, async (req, res) => {
 
     // Validate product existence, active status and available stock
     const prodRes = await pool.query(
-      'SELECT id, name, stock, is_active, is_deleted, status FROM products WHERE id = $1', 
+      'SELECT id, name, stock, sizes, is_active, is_deleted, status FROM products WHERE id = $1', 
       [product_id]
     );
     if (prodRes.rows.length === 0) {
@@ -726,7 +766,7 @@ router.post('/cart', authMiddleware, async (req, res) => {
     if (product.is_active === false || product.is_deleted === true || product.status === 'archived') {
       return res.status(400).json({ error: `${product.name} is no longer available in the store.` });
     }
-    const maxStock = product.stock !== null && product.stock !== undefined ? parseInt(product.stock, 10) : 999;
+    const maxStock = getVariantOrProductStock(product, variant);
 
     if (maxStock <= 0) {
       return res.status(400).json({ error: `${product.name} is currently out of stock.` });
@@ -780,13 +820,13 @@ router.put('/cart', authMiddleware, async (req, res) => {
         [req.user.id, product_id, variantStr]
       );
     } else {
-      // Validate against product stock
-      const prodRes = await pool.query('SELECT id, name, stock FROM products WHERE id = $1', [product_id]);
+      // Validate against variant/product stock
+      const prodRes = await pool.query('SELECT id, name, stock, sizes FROM products WHERE id = $1', [product_id]);
       if (prodRes.rows.length === 0) {
         return res.status(404).json({ error: 'Product not found' });
       }
       const product = prodRes.rows[0];
-      const maxStock = product.stock !== null && product.stock !== undefined ? parseInt(product.stock, 10) : 999;
+      const maxStock = getVariantOrProductStock(product, variant);
       if (newQty > maxStock) {
         return res.status(400).json({
           error: `Cannot exceed available stock of ${maxStock} unit(s) for ${product.name}.`
