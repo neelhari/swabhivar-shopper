@@ -40,11 +40,19 @@ export function VendorSignupPage() {
   const [storeImage, setStoreImage] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [approvedAreas, setApprovedAreas] = useState([]);
+  const [commissionPercent, setCommissionPercent] = useState(5);
 
   useEffect(() => {
     fetch(`${BACKEND_URL}/general/areas`)
       .then((r) => r.json())
       .then((d) => { if (Array.isArray(d.areas)) setApprovedAreas(d.areas); })
+      .catch(() => {});
+    fetch(`${BACKEND_URL}/subscriptions/settings`)
+      .then((r) => r.json())
+      .then((d) => {
+        const pct = Number(d?.settings?.default_commission_percent);
+        if (!Number.isNaN(pct) && pct >= 0) setCommissionPercent(pct);
+      })
       .catch(() => {});
   }, []);
   const [formData, setFormData] = useState({
@@ -736,6 +744,19 @@ export function VendorSignupPage() {
                   </div>
                   <p className="text-xs text-gray-600 font-medium">
                     Add unlimited products, manage orders, and grow your shop nationwide with zero registration fee and zero subscription fee.
+                  </p>
+                </div>
+
+                {/* Platform Commission Info (For Vendor Knowledge) */}
+                <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200">
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <h3 className="font-extrabold text-[#012980] text-sm">Platform Commission Charges</h3>
+                    <span className="text-sm font-black text-[#012980] bg-white px-2.5 py-0.5 rounded-full border border-blue-200">
+                      {commissionPercent}% per order
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-700 leading-relaxed">
+                    A <strong>{commissionPercent}% platform commission</strong> is charged only on the product price of successful, non-returned orders. There is <strong>₹0 registration fee</strong> and <strong>₹0 monthly subscription fee</strong>.
                   </p>
                 </div>
 

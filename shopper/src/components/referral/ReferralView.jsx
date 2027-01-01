@@ -118,6 +118,9 @@ export function ReferralView({ mode = 'auto' }) {
         } else if (Array.isArray(refRes.data.referrals)) {
           setHistory(refRes.data.referrals);
         }
+        if (refRes.data.referral_code) {
+          setProfile(prev => ({ ...(prev || {}), referral_code: prev?.referral_code || refRes.data.referral_code }));
+        }
       }
     } catch (err) {
       console.error('Vendor referral fetch error:', err);

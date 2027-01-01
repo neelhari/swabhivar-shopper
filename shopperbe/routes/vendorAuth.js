@@ -146,11 +146,12 @@ router.post('/signup', async (req, res) => {
     const planRes = await pool.query('SELECT * FROM subscription_plans WHERE id=$1 AND is_active=TRUE', [plan_id]);
     if (!planRes.rows.length) return res.status(400).json({ error: 'Invalid subscription plan' });
 
-    const check = await pool.query('SELECT id, status FROM vendors WHERE LOWER(email) = $1', [cleanEmail]);
-    if (check.rows.length > 0) {
-      if (check.rows[0].status !== 'unverified') {
-        return res.status(400).json({ error: 'Email already exists and is verified/pending.' });
-      }
+    const check = await pool.query(
+      'SELECT id, email, phone, status FROM vendors WHERE LOWER(email) = $1 OR phone = $2 OR phone = $3',
+      [cleanEmail, cleanPhone, cleanPrimaryPhone]
+    );
+    if (check.rows.some(r => r.status !== 'unverified')) {
+      return res.status(409).json({ error: 'A vendor account with this email or mobile number is already registered.' });
     }
 
     const password_hash = await bcrypt.hash(password, 10);
@@ -189,18 +190,18 @@ router.post('/signup', async (req, res) => {
       const srPickupName = `vnd_${vendorId}_${cleanPincode}`;
       await pool.query(
         `UPDATE vendors 
-         SET name=$1, store_name=$2, phone=$3, password_hash=$4, address=$5, 
+         SET name=$1, store_name=$2, email=$8, phone=$3, password_hash=$4, address=$5, 
              pending_plan_id=$6, pending_payment_id=$7, referred_by=COALESCE(referred_by, $9), 
              store_image=$10, pickup_contact_name=$11, pickup_phone=$12, pickup_address_line1=$13,
              pickup_address_line2=$14, pickup_landmark=$15, pickup_city=$16, pickup_state=$17,
              pickup_pincode=$18, shiprocket_pickup_name=$19
-         WHERE LOWER(email)=$8`,
+         WHERE id=$20`,
         [
           name, store_name, cleanPhone, password_hash, address,
           plan_id, payment_id, cleanEmail, validReferralCode, store_image,
           pickup_contact_name.trim(), cleanPickupPhone.slice(-10), pickup_address_line1.trim(),
           (pickup_address_line2 || '').trim(), (pickup_landmark || '').trim(),
-          pickup_city.trim(), pickup_state.trim(), cleanPincode, srPickupName
+          pickup_city.trim(), pickup_state.trim(), cleanPincode, srPickupName, vendorId
         ]
       );
     } else {
@@ -729,7 +730,13 @@ router.get('/me', vendorAuthMiddleware, async (req, res) => {
       [req.vendorId]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Vendor not found' });
-    res.json({ vendor: result.rows[0] });
+    const vendor = result.rows[0];
+    if (!vendor.referral_code) {
+      const newCode = Math.random().toString(36).substring(2, 8).toLowerCase();
+      await pool.query('UPDATE vendors SET referral_code = $1 WHERE id = $2 AND referral_code IS NULL', [newCode, req.vendorId]);
+      vendor.referral_code = newCode;
+    }
+    res.json({ vendor });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

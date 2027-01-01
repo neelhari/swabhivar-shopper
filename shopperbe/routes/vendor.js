@@ -994,8 +994,17 @@ router.get('/referrals', async (req, res) => {
     const totalCompletedEarned = parseFloat(data.metrics.total_referral_earnings || 0);
     const availableToRedeem = Math.max(0, Math.round((totalCompletedEarned - usedAmt) * 100) / 100);
 
+    // Ensure vendor has a referral_code and return it directly
+    let vCodeRes = await pool.query('SELECT referral_code FROM vendors WHERE id = $1', [req.vendorId]);
+    let referralCode = vCodeRes.rows[0]?.referral_code || null;
+    if (!referralCode) {
+      referralCode = Math.random().toString(36).substring(2, 8).toLowerCase();
+      await pool.query('UPDATE vendors SET referral_code = $1 WHERE id = $2 AND referral_code IS NULL', [referralCode, req.vendorId]);
+    }
+
     res.json({
       ...data,
+      referral_code: referralCode,
       metrics: {
         ...data.metrics,
         available_to_redeem: availableToRedeem,

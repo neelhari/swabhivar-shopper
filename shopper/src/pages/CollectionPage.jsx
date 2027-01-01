@@ -3,6 +3,7 @@ import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { ProductCard } from '../components/ProductCard';
 import { useStoreData } from '../store/useStoreData';
+import { matchesGender } from '../utils/genderFilter';
 import { ArrowLeft, PackageOpen } from 'lucide-react';
 
 export function CollectionPage() {
@@ -38,13 +39,23 @@ export function CollectionPage() {
     title = genderFilter ? `${genderFilter}'s ${decoded}` : decoded;
     subtitle = `Curated ${decoded} products`;
     const targetLower = decoded.toLowerCase();
-    const coreKeyword = targetLower.replace(/\b(collection|wear)\b/g, '').trim();
+    const coreKeyword = targetLower
+      .replace(/\b(men's|women's|mens|womens|men|women|collection|wear)\b/g, '')
+      .trim();
     filteredProducts = products.filter(p => {
       let attrs = p.custom_attributes || {};
       if (typeof attrs === 'string') { try { attrs = JSON.parse(attrs); } catch { attrs = {}; } }
-      const pCol = String(attrs.collection || p.collection || '').trim().toLowerCase();
+      const rawCol = attrs.collection || p.collection || attrs.collections || p.collections || '';
+      const pCol = Array.isArray(rawCol)
+        ? rawCol.map(c => String(c || '').trim().toLowerCase()).join(',')
+        : String(rawCol).trim().toLowerCase();
       if (!pCol) return false;
-      return pCol === targetLower || pCol.includes(targetLower) || targetLower.includes(pCol) || (coreKeyword && pCol.includes(coreKeyword));
+      return (
+        pCol === targetLower ||
+        pCol.includes(targetLower) ||
+        targetLower.includes(pCol) ||
+        (coreKeyword && (pCol.includes(coreKeyword) || coreKeyword.includes(pCol)))
+      );
     });
   } else {
     title = 'Collection';
@@ -52,11 +63,7 @@ export function CollectionPage() {
   }
 
   if (genderFilter) {
-    const gf = genderFilter.toLowerCase();
-    filteredProducts = filteredProducts.filter(p => {
-      const g = String(p.gender || 'Any').toLowerCase();
-      return g === gf || g === 'any' || g === 'unisex';
-    });
+    filteredProducts = filteredProducts.filter(p => matchesGender(p, genderFilter));
   }
 
   return (

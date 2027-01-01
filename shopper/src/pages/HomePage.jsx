@@ -619,7 +619,14 @@ export function HomePage() {
                     const fallbackColUrl = col.title
                       ? `/collection/${encodeURIComponent(col.title)}?gender=${selectedGender}`
                       : `/category/all?gender=${selectedGender}`;
-                    const targetUrl = (col.link_url || '').trim() || fallbackColUrl;
+                    let targetUrl = (col.link_url || '').trim() || fallbackColUrl;
+                    if (
+                      targetUrl.startsWith('/') &&
+                      (targetUrl.startsWith('/collection/') || targetUrl.startsWith('/category/')) &&
+                      !targetUrl.includes('gender=')
+                    ) {
+                      targetUrl += `${targetUrl.includes('?') ? '&' : '?'}gender=${selectedGender}`;
+                    }
                     return (
                       <Link key={col.id || idx} to={targetUrl} className="relative group overflow-hidden rounded-[2rem] aspect-[3/4] bg-gray-100 block">
                         <img src={col.image_url} alt={col.title || 'Collection'} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />

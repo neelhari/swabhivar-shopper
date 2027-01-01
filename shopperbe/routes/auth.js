@@ -279,7 +279,7 @@ router.post('/signup', async (req, res) => {
       'SELECT id, is_verified FROM users WHERE LOWER(email)=$1 OR phone=$2',
       [cleanEmail, cleanPhone]
     );
-    if (existing.rows.length && existing.rows[0].is_verified)
+    if (existing.rows.some(r => r.is_verified))
       return res.status(409).json({ error: 'An account with this email or mobile number is already registered' });
 
     // Rate limiting: 60-second cooldown check
@@ -328,8 +328,8 @@ router.post('/signup', async (req, res) => {
 
     if (existing.rows.length) {
       await pool.query(
-        'UPDATE users SET name=$1, phone=$2, password_hash=$3, referred_by=COALESCE(referred_by, $5) WHERE LOWER(email)=$4',
-        [name, cleanPhone, hash, cleanEmail, validReferralCode]
+        'UPDATE users SET name=$1, email=$4, phone=$2, password_hash=$3, referred_by=COALESCE(referred_by, $5) WHERE id=$6',
+        [name, cleanPhone, hash, cleanEmail, validReferralCode, existing.rows[0].id]
       );
     } else {
       await pool.query(
